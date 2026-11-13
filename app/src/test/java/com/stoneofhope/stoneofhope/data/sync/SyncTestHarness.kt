@@ -22,6 +22,11 @@ import com.stoneofhope.stoneofhope.data.remote.wire.FakeFirestore
 import com.stoneofhope.stoneofhope.data.remote.wire.WireData
 import com.stoneofhope.stoneofhope.data.remote.wire.WireWrite
 import com.stoneofhope.stoneofhope.data.remote.wire.WriteMode
+import com.stoneofhope.stoneofhope.data.subscription.ServerRead
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionCache
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionService
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionSource
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionState
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -46,6 +51,9 @@ class FakeRemoteStore(val server: FakeFirestore = FakeFirestore()) : RemoteStore
 
     /** Firebase Storage for the same account. */
     val images = FakeNoteImageCloud()
+
+    /** `subscriptions/{uid}` of the same account. */
+    val subscription = FakeSubscriptionSource()
 
     override suspend fun fetch(ownerUid: String, collection: String, since: Instant?): List<RemoteDocument> {
         fetches += collection to since
@@ -115,6 +123,35 @@ class FakeRemoteStore(val server: FakeFirestore = FakeFirestore()) : RemoteStore
     }
 }
 
+/** `subscriptions/{uid}`: [doc] is what the server holds; [unreachable] makes a server read fail (offline). */
+class FakeSubscriptionSource : SubscriptionSource {
+    var doc: SubscriptionState? = null
+    var unreachable = false
+    val reads = AtomicInteger()
+    private val listeners = mutableListOf<(SubscriptionState?, Boolean) -> Unit>()
+
+    override suspend fun readFromServer(uid: String): ServerRead {
+        reads.incrementAndGet()
+        return if (unreachable) ServerRead.Unknown else ServerRead.Found(doc)
+    }
+
+    override fun listen(uid: String, onEvent: (SubscriptionState?, Boolean) -> Unit): AutoCloseable {
+        listeners += onEvent
+        return AutoCloseable { listeners -= onEvent }
+    }
+
+    val listenerCount: Int get() = listeners.size
+
+    /** The server document changed: every listener hears it. */
+    fun publish(state: SubscriptionState?) {
+        doc = state
+        listeners.toList().forEach { it(state, true) }
+    }
+
+    /** What a listener gets from the local cache while offline. */
+    fun emitFromCache(state: SubscriptionState?) = listeners.toList().forEach { it(state, false) }
+}
+
 /** Firebase Storage's note thumbnails, shared by every simulated device. */
 class FakeNoteImageCloud : NoteImageCloud {
     val objects = mutableMapOf<String, ByteArray>()
@@ -176,7 +213,10 @@ class InMemoryKeyCache : NoteKeyCache {
 
 class FakeIdentity(var uid: String?) : SyncIdentity {
     var signOuts = 0
-    override val currentAuthUid: String? get() = uid.takeIf { !paused }
+    override val currentAuthUid: String? get() = uid.takeIf { !paused && flags?.isCloudSyncPaused != true }
+
+    /** The device's flags: a pause there silences the identity like it does the real one. */
+    var flags: CloudAccountFlags? = null
     override val sessionUid: String? get() = uid
 
     /** What `CloudAccountFlags.isCloudSyncPaused` does to the real identity. */
@@ -214,6 +254,7 @@ class TestDevice(
     val cache = InMemoryKeyCache()
     val state = SyncStateStore(context.getSharedPreferences("sync_state_$name", Context.MODE_PRIVATE).also { it.edit().clear().commit() })
     val flags = CloudAccountFlags(context.getSharedPreferences("flags_$name", Context.MODE_PRIVATE).also { it.edit().clear().commit() })
+    init { identity.flags = flags }
     val session = CryptoSession(identity, vault.provider(), cache)
     private val imageDir = File(context.cacheDir, "device_${name}_${System.nanoTime()}").also { it.mkdirs() }
 
@@ -230,10 +271,15 @@ class TestDevice(
     val bootstrap = FirebaseBootstrap(context)
     val cloudSync = CloudSync(
         identity, network, flags, state, session, puller, pusher, peers,
-        AccountEpoch(remote, state), ops, db, ChurchListSync(db, remote, clock), CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        AccountEpoch(remote, state), remote.subscription, ops, db, ChurchListSync(db, remote, clock), CoroutineScope(SupervisorJob() + Dispatchers.Default),
     )
 
-    val account = AccountService(bootstrap, flags, cloudSync, session, remote, remote.images, network, identity, db)
+    val subscriptions = SubscriptionService(
+        bootstrap, remote.subscription,
+        SubscriptionCache(context.getSharedPreferences("subscription_$name", Context.MODE_PRIVATE).also { it.edit().clear().commit() }),
+        flags, { cloudSync }, identity, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+    )
+    val account = AccountService(bootstrap, flags, cloudSync, session, remote, network, identity, state)
     val devices = DeviceRegistry(remote, state, peers)
 
     val uid: String get() = identity.uid!!

@@ -9,6 +9,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.stoneofhope.stoneofhope.data.crypto.CryptoSession
 import com.stoneofhope.stoneofhope.data.local.AppDatabase
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseBootstrap
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Clock
 import java.time.ZoneId
@@ -32,6 +33,7 @@ class SyncTriggers @Inject constructor(
     private val bootstrap: FirebaseBootstrap,
     private val identity: SyncIdentity,
     private val cloudSync: CloudSync,
+    private val subscription: SubscriptionService,
     private val session: CryptoSession,
     private val network: NetworkMonitor,
     private val ops: LocalSyncOps,
@@ -55,7 +57,7 @@ class SyncTriggers @Inject constructor(
                     // Local and account-independent: a pinned note logs each day the app is opened.
                     db.withTransaction { ops.refreshTodayLedgerForPinnedNotes(clock.instant(), ZoneId.systemDefault()) }
                     val uid = identity.currentAuthUid ?: return@launch
-                    if (full) cloudSync.fullSync(uid) else cloudSync.autoSync(uid)
+                    if (full) subscription.fullSyncWhenAllowed(uid) else cloudSync.autoSync(uid)
                 }
             }
 
@@ -92,6 +94,6 @@ class SyncTriggers @Inject constructor(
         if (uid == previous) return
         lastAuthUid = uid
         if (previous != null) session.lock(clearCache = true)
-        if (uid != null) scope.launch { cloudSync.fullSync(uid) }
+        if (uid != null) scope.launch { subscription.fullSyncWhenAllowed(uid) }
     }
 }

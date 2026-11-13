@@ -1,7 +1,6 @@
 package com.stoneofhope.stoneofhope.data.sync
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.stoneofhope.stoneofhope.data.account.AccountService.SignOutResult
 import com.stoneofhope.stoneofhope.data.account.RegisteredDevice
 import com.stoneofhope.stoneofhope.data.local.entity.NoteEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
@@ -17,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The Account page's actions: "Sign Out of Cloud" (iOS `CloudAccountService`) and the linked devices (iOS `DeviceRegistryService`). */
+/** The Account page's actions: signing out of this device (iOS `CloudAccountService.signOutThisDevice`) and the linked devices (iOS `DeviceRegistryService`). */
 @RunWith(AndroidJUnit4::class)
 class AccountCloudTest {
 
@@ -49,98 +48,82 @@ class AccountCloudTest {
         )
     }
 
-    @Test fun signingOutOfTheCloudClearsTheCloudCopyAndKeepsThisDevicesData() = runTest {
+    @Test fun signingOutLeavesTheCloudAndKeepsSyncProgress() = runTest {
         val a = syncedDevice()
-        assertEquals(SignOutResult.Success, a.account.signOutOfCloud())
+        val epoch = a.state.accountEpoch(a.uid)
+        val pulled = a.state.lastPullAt(a.uid)
+        val watermark = a.state.lastKnownPeerUpdate(a.uid)
+        val uid = a.uid
+        a.flags.hasLinkedCloudAccount = true
+        a.account.signOutKeepingLocalData()
 
-        assertEquals(0, remote.server.count(FirestoreSchema.NOTES))
-        assertEquals(0, remote.server.count(FakeRemoteStore.DEVICES))
-        assertEquals(0, remote.server.count(FakeRemoteStore.META))
-        assertTrue(remote.images.objects.isEmpty())
-
-        // Everything stays on this device, marked for a fresh upload to whichever account signs in next.
+        // Nothing in the cloud is touched.
+        assertEquals(2, remote.server.count(FirestoreSchema.NOTES))
+        assertEquals(1, remote.images.objects.size)
+        assertEquals(1, remote.server.count(FakeRemoteStore.META))
+        // Only this device's registry row goes.
+        assertNull(remote.server.get(FakeRemoteStore.DEVICES, a.state.deviceId))
+        // Local data and sync progress stay, so signing back in continues incrementally.
         val kept = a.db.noteDao().getById(noteId)!!
         assertEquals("hello", kept.content)
-        assertTrue(kept.needsSync)
+        assertFalse(kept.needsSync)
+        assertEquals(epoch, a.state.accountEpoch(uid))
+        assertEquals(pulled, a.state.lastPullAt(uid))
+        assertEquals(watermark, a.state.lastKnownPeerUpdate(uid))
         assertNull(a.identity.uid)
-        assertNull(a.flags.pendingWipeUid)
-        assertFalse(a.flags.isCloudSyncPaused)
         assertFalse(a.flags.hasLinkedCloudAccount)
-        assertTrue(a.imageStore.exists("T.jpg"))
+        assertFalse(a.flags.isCloudSyncPaused)
     }
 
-    @Test fun theWipeNamesEveryPhotoNoteSoThumbnailsGoEvenWhenStorageCannotBeListed() = runTest {
+    @Test fun signingOutKeepsDeletionRecords() = runTest {
         val a = syncedDevice()
-        a.account.signOutOfCloud()
-        assertEquals(listOf("64a0000000000000000000c2"), remote.images.wipedKnownIds.toList())
+        a.db.noteDao().upsert(NoteEntity(id = "64a0000000000000000000c3", noteType = NoteType.Note, content = "gone", createdAt = t0, updatedAt = t0, deletedAt = t0, needsSync = false))
+        a.account.signOutKeepingLocalData()
+        assertNotNull(a.db.noteDao().getById("64a0000000000000000000c3"))
     }
 
-    @Test fun offlineChangesNothing() = runTest {
+    @Test fun signingOutOfflineSkipsTheDeviceRowAndStillSignsOut() = runTest {
         val a = syncedDevice()
         a.network.isOnline.value = false
-        assertEquals(SignOutResult.NeedsNetwork, a.account.signOutOfCloud())
-
-        assertEquals(2, remote.server.count(FirestoreSchema.NOTES))
-        assertNotNull(a.identity.uid)
-        assertNull(a.flags.pendingWipeUid)
-        assertFalse(a.flags.isCloudSyncPaused)
-    }
-
-    @Test fun aPartialWipeKeepsSyncPausedAndTheMarkerUntilARetryFinishes() = runTest {
-        val a = syncedDevice()
-        remote.failingWipes += FirestoreSchema.NOTE_COMMENTS
-        assertEquals(SignOutResult.Incomplete, a.account.signOutOfCloud())
-
-        // Not signed out, sync paused, and the unfinished clean-up is remembered.
-        assertNotNull(a.identity.uid)
-        assertEquals(a.uid, a.flags.pendingWipeUid)
-        assertTrue(a.flags.isCloudSyncPaused)
-        assertTrue(a.account.hasPendingWipe)
-
-        remote.failingWipes.clear()
-        assertEquals(SignOutResult.Success, a.account.signOutOfCloud())
-        assertNull(a.flags.pendingWipeUid)
-        assertFalse(a.flags.isCloudSyncPaused)
+        a.account.signOutKeepingLocalData()
         assertNull(a.identity.uid)
-        assertEquals(0, remote.server.count(FirestoreSchema.NOTES))
+        assertNotNull(remote.server.get(FakeRemoteStore.DEVICES, a.state.deviceId))
+        assertEquals(2, remote.server.count(FirestoreSchema.NOTES))
     }
 
-    @Test fun aFailedThumbnailWipeIsIncompleteToo() = runTest {
-        val a = syncedDevice()
-        remote.images.deleteAllFails = true
-        assertEquals(SignOutResult.Incomplete, a.account.signOutOfCloud())
-        assertNotNull(a.identity.uid)
-    }
-
-    @Test fun signingOutWhenNobodyIsSignedInIsAlreadyDone() = runTest {
-        val a = device("a")
-        a.identity.uid = null
-        assertEquals(SignOutResult.Success, a.account.signOutOfCloud())
-    }
-
-    @Test fun whenTheSessionIsGoneThePendingWipeFinishesLocally() = runTest {
-        val a = syncedDevice()
-        remote.failingWipes += FirestoreSchema.NOTE_COMMENTS
-        a.account.signOutOfCloud()
-        // The Firebase session expired meanwhile: the rules would refuse the delete, so finish locally.
-        a.identity.uid = null
-        remote.failingWipes.clear()
-        assertEquals(SignOutResult.Success, a.account.signOutOfCloud())
-        assertNull(a.flags.pendingWipeUid)
-        assertFalse(a.flags.isCloudSyncPaused)
-        assertTrue(a.db.noteDao().getById(noteId)!!.needsSync)
-    }
-
-    @Test fun anotherDeviceFollowsASignOutByLeavingTheCloudWithItsDataKept() = runTest {
+    @Test fun otherDevicesKeepSyncingAfterOneSignsOut() = runTest {
         val a = syncedDevice()
         val b = device("b")
         b.cloudSync.fullSync(b.uid)
-        assertEquals("hello", b.db.noteDao().getById(noteId)!!.content)
+        a.account.signOutKeepingLocalData()
 
-        a.account.signOutOfCloud()
         b.cloudSync.fullSync(b.uid)
-        assertNull(b.identity.uid)
+        assertNotNull("b is not signed out", b.identity.uid)
         assertEquals("hello", b.db.noteDao().getById(noteId)!!.content)
+        assertFalse(b.flags.showCloudResetNotice)
+    }
+
+    @Test fun signingBackInAfterSigningOutResumesWithoutReuploadingEverything() = runTest {
+        val a = syncedDevice()
+        val uid = a.uid
+        a.account.signOutKeepingLocalData()
+        a.identity.uid = uid
+        val commits = remote.commits.get()
+        a.cloudSync.fullSync(uid)
+        assertEquals("nothing pending, nothing uploaded", commits, remote.commits.get())
+    }
+
+    @Test fun anUnfinishedWipeFromAnOlderBuildIsSettledLocallyNotContinued() = runTest {
+        val a = syncedDevice()
+        a.flags.pendingWipeUid = a.uid
+        a.flags.pauseSync(CloudAccountFlags.SyncPauseReason.UserSignOut)
+        assertTrue(a.account.isSyncPaused)
+        a.account.settlePendingWipeBeforeSignIn()
+
+        assertEquals("the cloud copy is not deleted", 2, remote.server.count(FirestoreSchema.NOTES))
+        assertNull(a.flags.pendingWipeUid)
+        assertFalse(a.flags.isCloudSyncPaused)
+        assertTrue(a.db.noteDao().getById(noteId)!!.needsSync)
     }
 
     // MARK: Linked devices

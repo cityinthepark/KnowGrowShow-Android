@@ -59,13 +59,13 @@ import java.text.DateFormat
 import java.time.Instant
 import java.util.Date
 
-/** iOS `AccountSettingsView`: signed out → register; signed in → sign-in method, email, linked devices, sign out of the cloud. */
+/** iOS `AccountSettingsView`: signed out → register; signed in → sign-in method, email, subscription, linked devices, sign out of this device. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewModel()) {
     val user by viewModel.user.collectAsStateWithLifecycle()
     val isAnonymous by viewModel.isAnonymous.collectAsStateWithLifecycle()
-    val hasPendingWipe by viewModel.hasPendingWipe.collectAsStateWithLifecycle()
+    val subscription by viewModel.subscription.collectAsStateWithLifecycle()
     var showRegistration by rememberSaveable { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
@@ -82,16 +82,6 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
         ) {
             if (isAnonymous) {
                 SectionCard { Text(stringResource(R.string.account_local_only), Modifier.padding(16.dp)) }
-                if (hasPendingWipe) {
-                    SectionCard {
-                        TextButton(
-                            onClick = viewModel::signOutOfCloud,
-                            enabled = !viewModel.isSigningOut,
-                            modifier = Modifier.fillMaxWidth().testTag("retryCloudWipe"),
-                        ) { ButtonLabel(stringResource(R.string.account_sign_out_cloud_retry), viewModel.isSigningOut) }
-                    }
-                    Footer(stringResource(R.string.account_sign_out_cloud_pending_footer))
-                }
                 SectionCard {
                     TextButton(onClick = { showRegistration = true }, modifier = Modifier.fillMaxWidth().testTag("registerButton")) {
                         Text(stringResource(R.string.account_register))
@@ -110,6 +100,19 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
                         "accountEmail",
                     )
                 }
+                SectionCard {
+                    LabeledRow(
+                        stringResource(R.string.account_subscription),
+                        stringResource(
+                            when {
+                                subscription.subscription?.blocksSync == true -> R.string.account_subscription_expired
+                                subscription.subscription != null -> R.string.account_subscription_active
+                                else -> R.string.account_subscription_none
+                            },
+                        ),
+                        "accountSubscription",
+                    )
+                }
                 LinkedDevices(viewModel)
                 SectionCard {
                     TextButton(
@@ -117,7 +120,7 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
                         enabled = !viewModel.isSigningOut,
                         modifier = Modifier.fillMaxWidth().testTag("signOutCloud"),
                     ) {
-                        ButtonLabel(stringResource(R.string.account_sign_out_cloud), viewModel.isSigningOut, destructive = true)
+                        ButtonLabel(stringResource(R.string.account_sign_out_cloud), viewModel.isSigningOut)
                     }
                 }
                 Footer(stringResource(R.string.account_sign_out_cloud_footer))
@@ -129,38 +132,16 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
     if (showRegistration) RegisterSheet(viewModel, onDismiss = { showRegistration = false })
 
     if (confirmSignOut) {
-        val others = viewModel.deviceList.collectAsStateWithLifecycle().value.any { !it.isCurrentDevice }
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
             title = { Text(stringResource(R.string.account_sign_out_cloud_confirm_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        if (others) R.string.account_sign_out_cloud_confirm_message_other else R.string.account_sign_out_cloud_confirm_message,
-                    ),
-                )
-            },
+            text = { Text(stringResource(R.string.account_sign_out_cloud_confirm_message)) },
             confirmButton = {
-                TextButton(onClick = { confirmSignOut = false; viewModel.signOutOfCloud() }, modifier = Modifier.testTag("confirmSignOutCloud")) {
-                    Text(stringResource(R.string.account_sign_out_cloud_confirm_action), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { confirmSignOut = false; viewModel.signOut() }, modifier = Modifier.testTag("confirmSignOutCloud")) {
+                    Text(stringResource(R.string.account_sign_out_cloud_confirm_action))
                 }
             },
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-
-    viewModel.signOutProblem?.let { problem ->
-        AlertDialog(
-            onDismissRequest = { viewModel.signOutProblem = null },
-            title = { Text(stringResource(R.string.account_sign_out_cloud_problem_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        if (problem == SignOutProblem.NeedsNetwork) R.string.account_sign_out_cloud_needs_network else R.string.account_sign_out_cloud_incomplete,
-                    ),
-                )
-            },
-            confirmButton = { TextButton(onClick = { viewModel.signOutProblem = null }) { Text(stringResource(R.string.ok)) } },
         )
     }
 }

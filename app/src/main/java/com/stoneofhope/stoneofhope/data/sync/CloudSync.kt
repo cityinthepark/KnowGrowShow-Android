@@ -5,6 +5,8 @@ import androidx.room.withTransaction
 import com.stoneofhope.stoneofhope.data.church.ChurchListSync
 import com.stoneofhope.stoneofhope.data.crypto.CryptoSession
 import com.stoneofhope.stoneofhope.data.local.AppDatabase
+import com.stoneofhope.stoneofhope.data.subscription.ServerRead
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionSource
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
@@ -46,6 +48,7 @@ class CloudSync @Inject constructor(
     private val pusher: SyncPusher,
     private val peers: SyncPeerRegistry,
     private val epoch: AccountEpoch,
+    private val subscriptions: SubscriptionSource,
     private val ops: LocalSyncOps,
     private val db: AppDatabase,
     private val churches: ChurchListSync,
@@ -171,17 +174,55 @@ class CloudSync @Inject constructor(
         peers.ensureCurrentDeviceRegistered(ownerUid)
     }
 
+    /** What a detected cloud reset leads to (iOS `CloudAccountService.ResetResponse`). */
+    enum class ResetResponse {
+        /** Subscription is active: the cloud was cleared by retention, not by the user. Stay signed in, upload everything again. */
+        ResyncInPlace,
+
+        /** Anything else (no document, unknown, expired): sign out locally, keep local data. */
+        SignOutLocally,
+    }
+
     /**
-     * iOS L5/K3: if the cloud was wiped (another device signed out of the cloud) since this device last
-     * synced, this device signs out too and KEEPS its local data, marked for re-upload. Returns true
-     * when that happened — the run must stop.
+     * iOS L5/K3: if the cloud was cleared since this device last synced, an `active` subscription means
+     * retention cleared it → re-upload in place; otherwise this device signs out too and KEEPS its local
+     * data, marked for re-upload. Returns true when the run must stop.
      */
     private suspend fun reconcileAccountEpoch(ownerUid: String, guard: SyncGuard): Boolean {
         if (epoch.reconcile(ownerUid, guard) != AccountEpoch.Outcome.ResetDetected) return false
-        Log.i(TAG, "Cloud reset detected — signing out locally, keeping local data")
-        finishLocalSignOut(ownerUid)
-        flags.showCloudResetNotice = true
-        return true
+        val subscription = subscriptions.readFromServer(ownerUid)
+        if (!guard.isValid) return true
+        when (resetResponse(subscription)) {
+            ResetResponse.ResyncInPlace -> {
+                Log.i(TAG, "Cloud reset with an active subscription — re-uploading local data")
+                resyncAfterCloudClear(ownerUid)
+                return false
+            }
+            ResetResponse.SignOutLocally -> {
+                Log.i(TAG, "Cloud reset detected — signing out locally, keeping local data")
+                finishLocalSignOut(ownerUid)
+                flags.showCloudResetNotice = true
+                return true
+            }
+        }
+    }
+
+    /** Only an explicitly `active` subscription may re-upload in place; no document, an unreadable one or an expired one keep the old behaviour. */
+    fun resetResponse(read: ServerRead): ResetResponse =
+        if (read is ServerRead.Found && read.state?.blocksSync == false) ResetResponse.ResyncInPlace else ResetResponse.SignOutLocally
+
+    /**
+     * The cloud copy was cleared: drop the soft-delete records (the cloud is empty, they mean nothing),
+     * mark every local row for upload (stable ids, so no duplicates) and forget the pull cursor / peer
+     * watermark. Stays signed in; the note key and the already adopted epoch are kept.
+     */
+    suspend fun resyncAfterCloudClear(ownerUid: String) {
+        db.withTransaction {
+            ops.purgeAllTombstonesForCloudWipe()
+            ops.markAllUserScopedDataForResync()
+        }
+        state.resetPullCursor(ownerUid)
+        state.resetPeerWatermark(ownerUid)
     }
 
     /**
@@ -201,7 +242,7 @@ class CloudSync @Inject constructor(
         flags.hasLinkedCloudAccount = false
         identity.signOut()
         flags.pendingWipeUid = null
-        flags.isCloudSyncPaused = false
+        flags.resumeSync()
     }
 
     /** Pull / push failures are logged and the run continues, like iOS (`do/catch` + `NSLog`). */

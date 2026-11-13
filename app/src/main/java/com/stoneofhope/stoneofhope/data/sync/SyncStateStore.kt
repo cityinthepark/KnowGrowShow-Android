@@ -26,10 +26,35 @@ class CloudAccountFlags(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean("hasLinkedCloudAccount", false)
         set(value) = prefs.edit().putBoolean("hasLinkedCloudAccount", value).apply()
 
-    /** Set while a cloud sign-out / wipe is in progress; makes [SyncIdentity] report signed-out. */
+    /** Why sync is paused. A pause with no recorded reason counts as [SyncPauseReason.UserSignOut]. */
+    enum class SyncPauseReason {
+        /** A sign-out / account deletion that did not finish (or a pause left by an older build). */
+        UserSignOut,
+
+        /** Set from `subscriptions/{uid}`; only a renewal lifts it. */
+        SubscriptionExpired,
+    }
+
+    /**
+     * While true [SyncIdentity] reports signed-out: no sync runs, local data and the Firebase session are
+     * untouched. Prefer [pauseSync] / [resumeSync], which keep [syncPauseReason] in step.
+     */
     var isCloudSyncPaused: Boolean
         get() = prefs.getBoolean("isCloudSyncPaused", false)
-        set(value) = prefs.edit().putBoolean("isCloudSyncPaused", value).apply()
+        set(value) = prefs.edit().putBoolean("isCloudSyncPaused", value).apply { if (!value) remove("syncPauseReason") }.apply()
+
+    /** Null when sync is not paused. */
+    val syncPauseReason: SyncPauseReason?
+        get() = if (!isCloudSyncPaused) null else
+            prefs.getString("syncPauseReason", null)?.let { raw -> SyncPauseReason.entries.firstOrNull { it.name == raw } } ?: SyncPauseReason.UserSignOut
+
+    fun pauseSync(reason: SyncPauseReason) {
+        prefs.edit().putString("syncPauseReason", reason.name).putBoolean("isCloudSyncPaused", true).apply()
+    }
+
+    fun resumeSync() {
+        isCloudSyncPaused = false
+    }
 
     /**
      * The account whose cloud wipe ("登出云" or account deletion) started but did not finish, so a failed
