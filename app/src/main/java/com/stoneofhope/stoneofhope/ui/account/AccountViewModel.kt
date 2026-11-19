@@ -17,6 +17,7 @@ import com.stoneofhope.stoneofhope.data.account.RegisteredDevice
 import com.stoneofhope.stoneofhope.data.crypto.CryptoSession
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseBootstrap
 import com.stoneofhope.stoneofhope.data.settings.OnboardingPreferences
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionService
 import com.stoneofhope.stoneofhope.data.sync.CloudSync
 import com.stoneofhope.stoneofhope.data.sync.SyncIdentity
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,10 +35,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What went wrong with "Sign Out of Cloud", for the alert (iOS `signOutProblem`). */
-enum class SignOutProblem { NeedsNetwork, Incomplete }
-
-/** iOS `AccountSettingsView` + `AccountRegistrationSheet`: who is signed in, the linked devices, signing out of the cloud. */
+/** iOS `AccountSettingsView` + `AccountRegistrationSheet`: who is signed in, the linked devices, subscription, signing out of this device. */
 @HiltViewModel
 class AccountViewModel @Inject constructor(
     private val account: AccountService,
@@ -48,6 +46,7 @@ class AccountViewModel @Inject constructor(
     private val devices: DeviceRegistry,
     private val onboarding: OnboardingPreferences,
     private val clock: Clock,
+    subscription: SubscriptionService,
     session: CryptoSession,
 ) : ViewModel() {
 
@@ -58,13 +57,12 @@ class AccountViewModel @Inject constructor(
     val user = account.user
 
     private val _paused = MutableStateFlow(account.isSyncPaused)
-    private val _pendingWipe = MutableStateFlow(account.hasPendingWipe)
 
-    /** No cloud session, or sync is paused by an unfinished "登出云": either way this is a local-only device. */
+    /** No cloud session, or a sign-out that did not finish: either way this is a local-only device. An expired subscription does not count. */
     val isAnonymous: StateFlow<Boolean> = combine(user, _paused) { u, paused -> u == null || paused }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
-    val hasPendingWipe: StateFlow<Boolean> = _pendingWipe.asStateFlow()
+    val subscription = subscription.entitlement
 
     private val _devices = MutableStateFlow<List<RegisteredDevice>>(emptyList())
     val deviceList: StateFlow<List<RegisteredDevice>> = _devices.asStateFlow()
@@ -80,7 +78,6 @@ class AccountViewModel @Inject constructor(
 
     var isSigningOut by mutableStateOf(false)
         private set
-    var signOutProblem by mutableStateOf<SignOutProblem?>(null)
 
     /** Busy while a registration / sign-in runs, with the message for the "Could not register" alert. */
     var isRegistering by mutableStateOf(false)
@@ -174,17 +171,13 @@ class AccountViewModel @Inject constructor(
 
     fun dismissDevicesError() { devicesError = null }
 
-    /** "Sign Out of Cloud": clears this account's cloud copy, keeps this device's data. */
-    fun signOutOfCloud() {
+    /** Signs out of this device only: the cloud copy and the other devices are untouched. */
+    fun signOut() {
         if (isSigningOut) return
         viewModelScope.launch {
             isSigningOut = true
             try {
-                when (account.signOutOfCloud()) {
-                    AccountService.SignOutResult.Success -> Unit
-                    AccountService.SignOutResult.NeedsNetwork -> signOutProblem = SignOutProblem.NeedsNetwork
-                    AccountService.SignOutResult.Incomplete -> signOutProblem = SignOutProblem.Incomplete
-                }
+                account.signOutKeepingLocalData()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -211,7 +204,6 @@ class AccountViewModel @Inject constructor(
 
     private fun refreshState() {
         _paused.value = account.isSyncPaused
-        _pendingWipe.value = account.hasPendingWipe
         _devices.value = if (user.value == null || _paused.value) emptyList() else _devices.value
     }
 

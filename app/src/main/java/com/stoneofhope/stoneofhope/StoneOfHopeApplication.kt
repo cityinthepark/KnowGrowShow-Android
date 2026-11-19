@@ -7,6 +7,7 @@ import com.stoneofhope.stoneofhope.data.bible.text.CuvUserVerseRepair
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseBootstrap
 import com.stoneofhope.stoneofhope.data.settings.OnboardingPreferences
 import com.stoneofhope.stoneofhope.data.sync.ApplicationScope
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionService
 import com.stoneofhope.stoneofhope.data.sync.SyncTriggers
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -20,6 +21,7 @@ class StoneOfHopeApplication : Application(), Configuration.Provider {
     @Inject lateinit var firebase: FirebaseBootstrap
     @Inject lateinit var onboarding: OnboardingPreferences
     @Inject lateinit var syncTriggers: SyncTriggers
+    @Inject lateinit var subscription: SubscriptionService
     @Inject lateinit var cuvRepair: CuvUserVerseRepair
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
@@ -30,6 +32,7 @@ class StoneOfHopeApplication : Application(), Configuration.Provider {
         super.onCreate()
         // Like iOS: only users who opted into cloud sync start Firebase at launch.
         if (onboarding.shouldConfigureFirebaseOnLaunch) firebase.configureIfNeeded()
+        subscription.start()
         syncTriggers.start()
         // iOS `repairCUVVersificationIfNeeded`: once, fix verses frozen from the old CUV text.
         appScope.launch { cuvRepair.runIfNeeded() }

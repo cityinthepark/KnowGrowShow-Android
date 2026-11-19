@@ -5,21 +5,23 @@
 
 ## A. 数据安全（最重要）
 
-- [ ] 登出**不会**删云端任何数据、不会让其他设备掉线。全仓库搜不到登出路径调用 `deleteAllCloudData` / `endCloudSession`。
+（A、B 块已勾选的对应 Android 实现，iOS 已先行验证。Android 没有"删除账号"，该项未做。）
+
+- [x] 登出**不会**删云端任何数据、不会让其他设备掉线。全仓库搜不到登出路径调用 `deleteAllCloudData` / `endCloudSession`。
 - [ ] 只有"删除账号"会清云端，且仍走原来的 pendingWipe 标记，被杀进程后能续完。
-- [ ] 云端被重置（epoch 变化）且订阅 `active` → 原地重传，不登出；其他情况（无文档、未知、`expired`）仍按旧行为登出。读订阅失败/离线时按"未知"处理，不能误当成 `active`。
-- [ ] 原地重传前清掉"已同步墓碑"，并重置拉取游标和 peer 水位；重传用稳定文档 id，不产生重复。
-- [ ] 本机登出保留 epoch、拉取游标、peer 水位、墓碑；重新登录同一账号能接着同步。
+- [x] 云端被重置（epoch 变化）且订阅 `active` → 原地重传，不登出；其他情况（无文档、未知、`expired`）仍按旧行为登出。读订阅失败/离线时按"未知"处理，不能误当成 `active`。
+- [x] 原地重传前清掉"已同步墓碑"，并重置拉取游标和 peer 水位；重传用稳定文档 id，不产生重复。
+- [x] 本机登出保留 epoch、拉取游标、peer 水位、墓碑；重新登录同一账号能接着同步。
 
 ## B. 订阅状态读取与同步暂停
 
-- [ ] 只有 `active`（含试用）才同步；没有文档、`expired` 都暂停同步（2026-11-12 改）；`purgeAfter` 倒计时正确（向上取整天，过了为 0）。
-- [ ] `purgedAt` 已设 → 显示"云端已清除，续订后会重新上传"。
-- [ ] 暂停原因区分"用户登出"和"订阅过期"。订阅过期的暂停只由订阅恢复解除；用户登出的暂停不会被订阅状态改动。
-- [ ] 续订后（文档回到 `active`）自动恢复同步，不需要重新登录。
-- [ ] 离线 / 只有缓存时，"缓存里没有文档"不会被当成"没订阅"而解除暂停；上次已知状态会被缓存。
-- [ ] 登录后第一次同步前先读一次订阅状态（过期的账号不能先传一轮）。
-- [ ] 监听按用户切换正确重建，登出后移除监听。
+- [x] 只有 `active`（含试用）才同步；没有文档、`expired` 都暂停同步（2026-11-12 改）；`purgeAfter` 倒计时正确（向上取整天，过了为 0）。
+- [x] `purgedAt` 已设 → 显示"云端已清除，续订后会重新上传"。
+- [x] 暂停原因区分"用户登出"和"订阅过期"。订阅过期的暂停只由订阅恢复解除；用户登出的暂停不会被订阅状态改动。
+- [x] 续订后（文档回到 `active`）自动恢复同步，不需要重新登录。
+- [x] 离线 / 只有缓存时，"缓存里没有文档"不会被当成"没订阅"而解除暂停；上次已知状态会被缓存。
+- [x] 登录后第一次同步前先读一次订阅状态（过期的账号不能先传一轮）。
+- [x] 监听按用户切换正确重建，登出后移除监听。
 
 ## C. 后端（Firebase 仓库，分支 `claude/direct-store-subscriptions`，提交 fa56528，未推送、未部署）
 
@@ -43,9 +45,11 @@
 
 ## E. 各端一致性
 
-- [ ] Android 的登出、订阅监听、重置处理与 iOS 行为一致（Android 有 `signOutKeepingLocalData`、`CloudSync.reconcileAccountEpoch`）。
+- [x] Android 的登出、订阅监听、重置处理与 iOS 行为一致（2026-11-12，Android 分支 `claude/modest-edison-bd9b1d`，对照 iOS 提交 `953eb6f` 的"只有 active 才同步"）：`AccountService.signOutKeepingLocalData` 只做本机退出并尽力删设备行；`SubscriptionService` 监听 `subscriptions/{uid}`（unknown / none / subscription 三态）；`CloudSync.reconcileAccountEpoch` 在订阅 `active` 时原地重传。单元测试：`SubscriptionRetentionTest`、`AccountCloudTest`。
 - [ ] 网页读 `subscriptions/{uid}`，显示状态与提醒。
-- [ ] 三种语言文案；Account 页登出说明与实际行为一致。
+- [x] 三种语言文案；Account 页登出说明与实际行为一致（Android 已删"登出并清空云端"整套）。
+- [x] Android 模拟器手动验证（Auth 9099 / Firestore 8080，REST 写 `subscriptions/{uid}`；那一轮是"没文档照常同步"版本，之后改成"只有 active 才同步"，改动只有单元测试覆盖）：`expired` → 横幅出现在导航栏上方、返回键可点、点一下消失、Account 订阅行"已到期"、同步暂停且账号仍显示已登录；`purgedAt` 有值 → 换成"云端备份已清除"文案；回到 `active` → 不重新登录自动恢复同步；登出 → 设备行删除（6→5）、云端 epoch 与其他设备保留、本机 epoch 保留。
+- [ ] Android 未看：深色模式、小屏下的横幅；"没有文档"在模拟器上的表现；云端被重置的流程只有单元测试。
 
 ## F. 测试与遗留
 

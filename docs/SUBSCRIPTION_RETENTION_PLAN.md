@@ -82,13 +82,13 @@ KnowGrowShow-Firebase/functions/scripts/subscriptionDemo.sh
 
 ⚠️ **没有验证的部分**：①模拟器不能真的发推送，`deliverReminder` 在模拟器里只记日志（线上走 `admin.messaging().sendEachForMulticast`，代码未在真机验证）；②RevenueCat 的字段名（`app_user_id`、`expiration_at_ms`、`event_timestamp_ms`、`store` 等）按它官方文档写的，没连过真的 RevenueCat（上线前用它后台的 "Send test event" 和沙盒购买验一遍）；③iOS 的 `firebase.json` + 启动脚本只做了语法检查，我测试用的是同样配置的临时副本（默认端口当时被别的模拟器占着）。
 
-## 6. 客户端要改什么（**还没动，等你点头**）
+## 6. 客户端要改什么（iOS 已完成；**Android 客户端部分 2026-11-12 完成**，见各条标注）
 
 ### 两边都要
 
-1. **登出**：只做本机退出（Android 已有 `AccountService.signOutKeepingLocalData`，它保留同步进度和删除记录，所以重新登录能接着同步）；顺手删掉本机在 `users/{uid}/devices/` 的那条记录和 `fcmToken`。去掉"登出并清空云端"（Android：`AccountService.signOutOfCloud` / `wipeCloud` / `pendingWipeUid` 一整套；`AccountViewModel`、`AccountScreen` 的文案和提示）。 ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
-2. **读 `subscriptions/{uid}`**（监听）：按 §3 的读法停止/恢复同步；Account 页显示订阅状态；到期后显示横幅和倒计时。**没有文档按"未上订阅"，同步照常。** ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
-3. **云端被重置的处理**（Android `CloudSync.reconcileAccountEpoch`，iOS `AccountEpoch` 对应处）：订阅 `active` 时检测到重置 → 不登出，把本机所有数据标记为重新上传（相当于 `markAllUserScopedDataForResync`，但不走 `finishLocalSignOut`）；订阅状态未知/其他原因的重置仍按现在的方式处理。**重传前先清掉本机的"已同步墓碑"**（对应 `purgeAllTombstonesForCloudWipe`，云端已空，墓碑没有意义）。**重传不会产生重复**：每个文档 id 都是稳定 id，同 id 整文档覆盖（见 FIRESTORE_SYNC_CONTRACT §1、§2）；多台设备各自重传同样的 id 只会互相覆盖，后 push 的赢。原因：清理会连 epoch 一起删，续费后每台设备都会判定"云端被重置"，不改的话每台设备都会被登出。 ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
+1. ✅ **[Android 已完成]** **登出**：只做本机退出（Android 已有 `AccountService.signOutKeepingLocalData`，它保留同步进度和删除记录，所以重新登录能接着同步）；顺手删掉本机在 `users/{uid}/devices/` 的那条记录和 `fcmToken`。去掉"登出并清空云端"（Android：`AccountService.signOutOfCloud` / `wipeCloud` / `pendingWipeUid` 一整套；`AccountViewModel`、`AccountScreen` 的文案和提示）。 ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
+2. ✅ **[Android 已完成：`SubscriptionService`、Account 订阅行、过期横幅、暂停原因区分]** **读 `subscriptions/{uid}`**（监听）：按 §3 的读法停止/恢复同步；Account 页显示订阅状态；到期后显示横幅和倒计时。**没有文档按"未上订阅"，同步照常。** ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
+3. ✅ **[Android 已完成：`CloudSync.reconcileAccountEpoch` / `resyncAfterCloudClear`]** **云端被重置的处理**（Android `CloudSync.reconcileAccountEpoch`，iOS `AccountEpoch` 对应处）：订阅 `active` 时检测到重置 → 不登出，把本机所有数据标记为重新上传（相当于 `markAllUserScopedDataForResync`，但不走 `finishLocalSignOut`）；订阅状态未知/其他原因的重置仍按现在的方式处理。**重传前先清掉本机的"已同步墓碑"**（对应 `purgeAllTombstonesForCloudWipe`，云端已空，墓碑没有意义）。**重传不会产生重复**：每个文档 id 都是稳定 id，同 id 整文档覆盖（见 FIRESTORE_SYNC_CONTRACT §1、§2）；多台设备各自重传同样的 id 只会互相覆盖，后 push 的赢。原因：清理会连 epoch 一起删，续费后每台设备都会判定"云端被重置"，不改的话每台设备都会被登出。 ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
 4. **设置 → 通知**：一个总开关；打开时才请求系统通知权限、取 FCM 令牌，写进 `users/{uid}/devices/{deviceId}.fcmToken`；关闭/登出时删除。加 6 条本地化文案（`subscription_{expired|day20|day28}_{title|body}`，三种语言），和 §4 的 key 一致。 ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
 5. **RevenueCat**（做付费墙那一步时才接）：Firebase 登录成功后 `Purchases.logIn(firebaseUid)`，登出时 `logOut()`；**不要用匿名 id**（匿名用户的事件会被 webhook 忽略）。把购买流程放在自己的 `SubscriptionProvider` 接口后面，其他代码只读 `subscriptions/{uid}`（换服务商的成本因此很低，见 §8）。
 6. **"删除账号"**：新增后端函数（见 §7 待办）后接界面，提示"删除账号不会取消订阅，请到 App Store / Google Play 自己取消"。

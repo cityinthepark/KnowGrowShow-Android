@@ -8,6 +8,8 @@ import com.stoneofhope.stoneofhope.data.remote.RemoteStore
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseNoteImageCloud
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirestoreNoteKeyProvider
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirestoreRemoteStore
+import com.stoneofhope.stoneofhope.data.subscription.FirestoreSubscriptionSource
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionSource
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -33,6 +35,7 @@ abstract class SyncBindings {
     @Binds abstract fun noteKeyProvider(impl: FirestoreNoteKeyProvider): NoteKeyProvider
     @Binds abstract fun noteKeyCache(impl: KeystoreNoteKeyCache): NoteKeyCache
     @Binds abstract fun syncIdentity(impl: FirebaseSyncIdentity): SyncIdentity
+    @Binds abstract fun subscriptionSource(impl: FirestoreSubscriptionSource): SubscriptionSource
     @Binds abstract fun networkMonitor(impl: ConnectivityNetworkMonitor): NetworkMonitor
 }
 

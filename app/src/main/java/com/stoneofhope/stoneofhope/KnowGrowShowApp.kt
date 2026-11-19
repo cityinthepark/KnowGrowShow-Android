@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,6 +34,8 @@ import com.stoneofhope.stoneofhope.data.bible.BookChapter
 import com.stoneofhope.stoneofhope.data.flashcard.FlashCards
 import com.stoneofhope.stoneofhope.data.sermon.YouTubeLinkParser
 import com.stoneofhope.stoneofhope.ui.sermon.AudioBarViewModel
+import com.stoneofhope.stoneofhope.ui.subscription.SubscriptionBannerBar
+import com.stoneofhope.stoneofhope.ui.subscription.rememberSubscriptionBanner
 import com.stoneofhope.stoneofhope.ui.sermon.CreateVideoSheet
 import com.stoneofhope.stoneofhope.ui.sermon.FloatingAudioBar
 import com.stoneofhope.stoneofhope.ui.sermon.LocalSermonNavigation
@@ -179,6 +182,7 @@ fun KnowGrowShowApp(
     // On pushed pages the audio bar sits below the page (MainScreen puts it above the tab bar).
     val barBelowPage = audio.visible && backStack?.destination?.route.let { it != null && it != Routes.Main && it != Routes.Welcome }
     val share by IncomingShare.pending.collectAsStateWithLifecycle()
+    val subscriptionBanner = rememberSubscriptionBanner()
 
     // iOS pops the verse deck on every return to the foreground; here: first foreground and after 30+ min away (IOS_ISSUES L4).
     val scope = rememberCoroutineScope()
@@ -199,10 +203,14 @@ fun KnowGrowShowApp(
     ) {
         CompositionLocalProvider(LocalSermonNavigation provides sermonNav) {
         Column(Modifier.fillMaxSize()) {
+            // Above the pages (not over them), so a page's top bar and back button stay reachable.
+            SubscriptionBannerBar(subscriptionBanner)
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
-                modifier = Modifier.weight(1f).then(if (barBelowPage) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
+                modifier = Modifier.weight(1f)
+                    .then(if (barBelowPage) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)
+                    .then(if (subscriptionBanner.visible) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
             ) {
                 composable(Routes.Welcome) {
                     // Like iOS, both choices land on the tabs; cloud sign-in lives under Settings.
