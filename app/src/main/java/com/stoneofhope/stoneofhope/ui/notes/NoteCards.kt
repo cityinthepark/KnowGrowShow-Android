@@ -43,6 +43,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stoneofhope.stoneofhope.R
+import com.stoneofhope.stoneofhope.data.notes.LinkedSource
 import com.stoneofhope.stoneofhope.data.local.entity.NoteEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.notes.MarkedVerse
@@ -213,14 +214,17 @@ private fun VersePill(ref: String, expanded: Boolean, noteId: String, onClick: (
 
 /** The light purple scripture header shared by anchor and reflection-group cards. */
 @Composable
-private fun ScriptureHeader(ref: String, sermonMark: Boolean, time: String?, note: NoteEntity?) {
+private fun ScriptureHeader(ref: String, source: LinkedSource?, time: String?, note: NoteEntity?) {
     val c = AppTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("${NoteBadges.BIBLE_ICON} " + ref.uppercase(), style = capsStyle(0.06f), color = c.scriptureInk, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-            if (sermonMark) {
-                Pill(c.sermonChip.background) {
-                    Text(NoteBadges.typeIcon(NoteType.SermonNote) + " " + stringResource(R.string.chip_sermon), style = textStyle(11, weight = FontWeight.SemiBold), color = c.sermonChip.foreground)
+            if (source != null) {
+                val open = rememberOpenSource(source)
+                val video = source.sermonId == null
+                val pair = if (video) c.videoChip else c.sermonChip
+                Pill(pair.background, if (open != null) Modifier.clickable(onClick = open) else Modifier) {
+                    Text(source.icon + " " + stringResource(if (video) R.string.chip_video else R.string.chip_sermon), style = textStyle(11, weight = FontWeight.SemiBold), color = pair.foreground)
                 }
             }
         }
@@ -240,7 +244,7 @@ fun VerseAnchorCard(card: NoteCardUi, sectionDay: LocalDate?, onOpen: () -> Unit
     CardSurface(Modifier.testTag("noteRow_${note.id}")) {
         Column(Modifier.combinedClickable(onClick = onOpen, onLongClick = onMenu)) {
             Column(Modifier.fillMaxWidth().background(scriptureFill(c)).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                ScriptureHeader(card.verseRef.orEmpty(), card.badge.sermonMark, cardTime(note.createdAt, sectionDay), note)
+                ScriptureHeader(card.verseRef.orEmpty(), card.badge.source, cardTime(note.createdAt, sectionDay), note)
                 if (card.showsBody) {
                     MarkedText(
                         MarkedVerse(card.displayContent, card.bodyMarks).annotated(),

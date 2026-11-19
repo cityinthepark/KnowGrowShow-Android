@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -59,6 +60,7 @@ class TodayViewModel @Inject constructor(
 
     val activity: StateFlow<TodayActivity> =
         _day.flatMapLatest { d -> today.observeActivity(d, zone, isToday = true) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayActivity.Empty)
 
     val activeFlashCards: StateFlow<Int> =

@@ -144,7 +144,7 @@ fun NoteListScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit, onOpenVersi
                     }
                 }
                 if (state.loaded && state.sections.isEmpty()) {
-                    item(key = "empty") { EmptyState(viewModel.isToday, prayerMode, openComposer) }
+                    item(key = "empty") { EmptyState(viewModel.isToday, prayerMode, canAdd = state.filter == NoteFilter.All || prayerMode, openComposer) }
                 }
             }
         }
@@ -256,7 +256,7 @@ private fun TagFilterButton(tag: String?, tagNames: List<String>, onTag: (String
 
 /** Horizontally scrolling type chips (design L §1.2); the selected one scrolls into view. */
 @Composable
-private fun TypeChipsRow(selected: NoteFilter, onSelect: (NoteFilter) -> Unit) {
+internal fun TypeChipsRow(selected: NoteFilter, onSelect: (NoteFilter) -> Unit) {
     val c = AppTheme.colors
     val rowState = rememberLazyListState()
     // Only scroll when the chosen chip is (partly) off screen, keeping its left neighbour in view.
@@ -316,8 +316,9 @@ private fun SectionHeader(section: NoteSectionUi, today: LocalDate, versions: St
     }
 }
 
+/** [canAdd]: a type filter other than All / Prayer (Pinned, Image, Study…) is empty — nothing to add there. */
 @Composable
-private fun EmptyState(isToday: Boolean, prayerMode: Boolean, onNew: () -> Unit) {
+private fun EmptyState(isToday: Boolean, prayerMode: Boolean, canAdd: Boolean, onNew: () -> Unit) {
     val c = AppTheme.colors
     Column(Modifier.fillMaxWidth().padding(top = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val text = when {
@@ -326,7 +327,7 @@ private fun EmptyState(isToday: Boolean, prayerMode: Boolean, onNew: () -> Unit)
             else -> stringResource(R.string.empty_notes_today)
         }
         Text(text, style = textStyle(15), color = c.neutral90)
-        if (isToday) {
+        if (isToday && canAdd) {
             OutlinedButton(onClick = onNew) {
                 Text("＋ " + stringResource(if (prayerMode) R.string.new_prayer else R.string.new_note))
             }

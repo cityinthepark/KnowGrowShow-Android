@@ -83,12 +83,44 @@ class NoteListBuilderTest {
         assertEquals(setOf(chapterNote.id, a.id), build(all, NoteFilter.Bible).ids().toSet())
     }
 
-    @Test fun reflectionsWithAnAnchorAreHiddenLooseOnesStay() {
+    @Test fun reflectionsWithAnAnchorAreHiddenWhicheverDayTheAnchorWasSaved() {
         val a = anchor(at(today, 9), 16)
         val r1 = reflection(at(today, 9, 1), 16)
-        val other = reflection(at(yesterday, 9), 16) // anchor is on another day → loose
-        val sections = build(listOf(a, r1, other), NoteFilter.All, day = null)
-        assertEquals(listOf(a.id, other.id), sections.ids())
+        val onAnotherDay = reflection(at(yesterday, 9), 16) // iOS a02cd6b/f056f43: the anchor may be from any day
+        val otherVerse = reflection(at(today, 9, 2), 17)     // no anchor on that verse → stays a loose row
+        val sections = build(listOf(a, r1, onAnotherDay, otherVerse), NoteFilter.All, day = null)
+        assertEquals(listOf(a.id, otherVerse.id).toSet(), sections.ids().toSet())
+    }
+
+    /** iOS `parentBibleVerseAnchor`: the newest anchor already there on the reflection's day, else the oldest that came later. */
+    @Test fun aReflectionBelongsToTheNewestAnchorThatAlreadyExisted() {
+        val old = anchor(at(today.minusDays(7), 9), 16)
+        val newer = anchor(at(yesterday, 9), 16)
+        val later = anchor(at(today.plusDays(2), 9), 16)
+        val r = reflection(at(today, 9), 16)
+        val all = listOf(old, newer, later, r)
+        assertEquals(newer.id, NoteRelations.parentAnchor(r, all, zone)?.id)
+        val beforeAll = reflection(at(today.minusDays(30), 9), 16)
+        assertEquals("only later anchors exist: the oldest of them", old.id, NoteRelations.parentAnchor(beforeAll, all + beforeAll, zone)?.id)
+    }
+
+    /** iOS `reflectionActivity`: writing a reflection puts its anchor on that day, like a comment. */
+    @Test fun aReflectionCountsAsItsAnchorsActivityThatDay() {
+        val a = anchor(at(today.minusDays(5), 9), 16)
+        val r = reflection(at(today, 9), 16)
+        val onToday = build(listOf(a, r), NoteFilter.All, day = today)
+        assertEquals("the anchor shows today, the reflection itself does not", listOf(a.id), onToday.ids())
+        assertTrue("and not on a day nothing was written", build(listOf(a, r), NoteFilter.All, day = yesterday).isEmpty())
+    }
+
+    /** iOS `compactTimelineSummary`: an anchor counts reflections as notes, and once it has comments of its own, both as comments. */
+    @Test fun anAnchorSummaryCountsReflectionsAndItsOwnComments() {
+        val a = anchor(at(today, 9), 16)
+        val r = reflection(at(yesterday, 9), 16)
+        assertEquals(CompactSummary.Notes(1), NoteRelations.thread(a, listOf(a, r), emptyList(), zone))
+        val own = comment(a.id, at(today, 10))
+        assertEquals(CompactSummary.Comments(2), NoteRelations.thread(a, listOf(a, r), listOf(own), zone))
+        assertEquals(CompactSummary.Comments(1), NoteRelations.thread(a, listOf(a), listOf(own), zone))
     }
 
     /** IOS_ISSUES F3: an anchor without verseEnd still owns its reflections. */

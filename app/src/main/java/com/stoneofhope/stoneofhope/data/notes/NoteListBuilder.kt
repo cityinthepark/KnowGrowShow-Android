@@ -8,14 +8,16 @@ import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.model.NoteVerseAnchor
 import com.stoneofhope.stoneofhope.data.model.isChapterNote
 import com.stoneofhope.stoneofhope.data.model.isVerseAnchoredQuickNote
+import com.stoneofhope.stoneofhope.data.model.isVerseReflection
 import java.time.LocalDate
 import java.time.ZoneId
 
 /**
  * Verse anchors and their reflections (iOS `linkedReflectionNotes`, `parentBibleVerseAnchor`,
- * `shouldHideFromTopLevelList`). A reflection belongs to the active `.bibleVerse` anchor with the same
- * verses, version, link bucket and local creation day. iOS compares `verseEnd` exactly; an unset
- * `verseEnd` reads as `verseStart` here (IOS_ISSUES F3).
+ * `shouldHideFromTopLevelList`). A reflection is kept under the `.bibleVerse` anchor of the same verses,
+ * version and link bucket (sermon / video), **whichever day the anchor was saved**: the newest anchor that
+ * already existed on the reflection's day, else the oldest one that came later. iOS compares `verseEnd`
+ * exactly; an unset `verseEnd` reads as `verseStart` here (IOS_ISSUES F3).
  */
 object NoteRelations {
 
@@ -23,35 +25,65 @@ object NoteRelations {
 
     private fun version(v: String?) = SwiftText.trim(v.orEmpty()).uppercase()
 
-    private fun sameAnchor(a: NoteEntity, b: NoteEntity, zone: ZoneId) =
+    /** Same verses, version and sermon / video bucket — the day is not part of it any more. */
+    private fun sameVerse(a: NoteEntity, b: NoteEntity) =
         a.bookOrd == b.bookOrd && a.chapterOrd == b.chapterOrd && a.verseStart == b.verseStart && a.end() == b.end() &&
-            version(a.versionAbbr) == version(b.versionAbbr) && BibleLinkBucket.from(a) == BibleLinkBucket.from(b) &&
-            a.createdAt.atZone(zone).toLocalDate() == b.createdAt.atZone(zone).toLocalDate()
+            version(a.versionAbbr) == version(b.versionAbbr) && BibleLinkBucket.from(a) == BibleLinkBucket.from(b)
 
     private val NoteEntity.isActive get() = deletedAt == null && !isDeleted
 
     /** iOS `parentBibleVerseAnchor(for:)`. */
     fun parentAnchor(note: NoteEntity, notes: List<NoteEntity>, zone: ZoneId): NoteEntity? {
         if (!note.isVerseAnchoredQuickNote) return null
-        return notes.firstOrNull { it.noteType == NoteType.BibleVerse && it.isActive && sameAnchor(it, note, zone) }
+        val candidates = notes
+            .filter { it.noteType == NoteType.BibleVerse && it.isActive && sameVerse(it, note) }
+            .sortedBy { it.createdAt }
+        val day = note.createdAt.atZone(zone).toLocalDate()
+        return candidates.lastOrNull { it.createdAt.atZone(zone).toLocalDate() <= day } ?: candidates.firstOrNull()
     }
 
     /** iOS `shouldHideFromTopLevelList`: reflections sit under their anchor, not as list rows. */
     fun isHiddenFromTopLevel(note: NoteEntity, notes: List<NoteEntity>, zone: ZoneId): Boolean =
         note.isVerseAnchoredQuickNote && parentAnchor(note, notes, zone) != null
 
-    /** iOS `linkedReflectionNotes(for:)`: newest first; "·" / "." bodies are not reflections. */
+    /** iOS `linkedReflectionNotes(for:)`: every reflection of the verse on any day, newest first; "·" / "." bodies are not reflections. */
     fun reflections(anchor: NoteEntity, notes: List<NoteEntity>, zone: ZoneId): List<NoteEntity> {
         if (anchor.noteType != NoteType.BibleVerse || anchor.bookOrd == null || anchor.chapterOrd == null || anchor.verseStart == null) {
             return emptyList()
         }
         return notes.filter {
             (it.noteType == NoteType.Note || it.noteType == NoteType.StudyNote) && it.id != anchor.id && it.isActive &&
-                sameAnchor(it, anchor, zone) && !NoteVerseAnchor.isPlaceholderContent(it.content)
+                sameVerse(it, anchor) && !NoteVerseAnchor.isPlaceholderContent(it.content)
         }.sortedByDescending { it.createdAt }
     }
 
-    /** iOS `compactTimelineSummary(for:)`: reflections under an anchor, comments (minus "Answered" markers) otherwise. */
+    /**
+     * iOS `reflectionActivity`: a verse reflection counts as activity of its anchor on the day it was written,
+     * like a comment would — the anchor shows on that day although the reflection itself is not listed.
+     */
+    fun reflectionActivity(notes: List<NoteEntity>, zone: ZoneId): List<Pair<String, java.time.Instant>> =
+        notes.filter { it.isActive && it.isVerseReflection }.mapNotNull { r ->
+            parentAnchor(r, notes, zone)?.let { it.id to r.createdAt }
+        }
+
+    /** [reflectionActivity] inside [start, end) as comment-like rows, for the screens that count a day's activity through comments. */
+    fun reflectionActivityComments(notes: List<NoteEntity>, zone: ZoneId, start: java.time.Instant, end: java.time.Instant): List<NoteCommentEntity> =
+        reflectionActivity(notes, zone).filter { it.second >= start && it.second < end }
+            .map { (anchorId, at) -> NoteCommentEntity(id = "reflection-$anchorId-$at", noteId = anchorId, createdAt = at) }
+
+    /**
+     * iOS `isReflectionOnEarlierAnchor`: a verse reflection whose anchor (same verse, version and sermon / video)
+     * was saved before [dayStart]. Looking at an old sermon's verse again must not put the sermon on today's list.
+     */
+    fun isReflectionOnEarlierAnchor(note: NoteEntity, notes: List<NoteEntity>, dayStart: java.time.Instant): Boolean {
+        if (!note.isVerseReflection) return false
+        return notes.any { it.noteType == NoteType.BibleVerse && it.isActive && it.createdAt < dayStart && sameVerse(it, note) }
+    }
+
+    /**
+     * iOS `compactTimelineSummary(for:)`: an anchor says "N notes" for its reflections, or, once it has
+     * comments of its own, "N comments" counting both; any other note counts its comments (minus "Answered" markers).
+     */
     fun summary(note: NoteEntity, notes: List<NoteEntity>, comments: List<NoteCommentEntity>, zone: ZoneId): CompactSummary? =
         when (val s = thread(note, notes, comments, zone)) {
             is CompactSummary.Notes -> s.takeIf { it.count > 0 }
@@ -59,9 +91,12 @@ object NoteRelations {
         }
 
     /** Like [summary], but also reports zero (the redesigned cards say "No comments"). */
-    fun thread(note: NoteEntity, notes: List<NoteEntity>, comments: List<NoteCommentEntity>, zone: ZoneId): CompactSummary =
-        if (note.noteType == NoteType.BibleVerse) CompactSummary.Notes(reflections(note, notes, zone).size)
-        else CompactSummary.Comments(comments.count { it.noteId == note.id && !it.isAnsweredMarker })
+    fun thread(note: NoteEntity, notes: List<NoteEntity>, comments: List<NoteCommentEntity>, zone: ZoneId): CompactSummary {
+        val own = comments.count { it.noteId == note.id && !it.isAnsweredMarker }
+        if (note.noteType != NoteType.BibleVerse) return CompactSummary.Comments(own)
+        val reflections = reflections(note, notes, zone).size
+        return if (own == 0) CompactSummary.Notes(reflections) else CompactSummary.Comments(own + reflections)
+    }
 }
 
 /** iOS `CompactTimelineSummary`: the "N notes" / "N comments" caption of a list row. */
@@ -133,7 +168,8 @@ object NoteListBuilder {
 
         val topLevel = data.notes.filter { !NoteRelations.isHiddenFromTopLevel(it, data.notes, zone) }
         val commentedThatDay = day?.let { d ->
-            data.comments.filter { it.createdAt.atZone(zone).toLocalDate() == d }.mapNotNull { it.noteId }.toSet()
+            data.comments.filter { it.createdAt.atZone(zone).toLocalDate() == d }.mapNotNull { it.noteId }.toSet() +
+                NoteRelations.reflectionActivity(data.notes, zone).filter { it.second.atZone(zone).toLocalDate() == d }.map { it.first }
         }
         val rules = NoteFilterRules(data)
         fun typeMatches(n: NoteEntity) = rules.typeMatches(n, filter)

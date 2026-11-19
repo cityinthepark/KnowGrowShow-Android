@@ -8,6 +8,7 @@ import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.notes.MomentLine
 import com.stoneofhope.stoneofhope.data.notes.MomentsBuilder
 import com.stoneofhope.stoneofhope.data.notes.MomentsRange
+import com.stoneofhope.stoneofhope.data.notes.LinkedSource
 import com.stoneofhope.stoneofhope.data.notes.NoteBadges
 import com.stoneofhope.stoneofhope.data.notes.NoteFilter
 import com.stoneofhope.stoneofhope.data.notes.NoteListData
@@ -20,7 +21,13 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
+import com.stoneofhope.stoneofhope.data.reading.ReadingModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +36,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** One Moments row (iOS `MomentsNoteRow`). */
-data class MomentRowUi(val noteId: String, val icon: String, val lines: List<MomentLine>)
+data class MomentRowUi(val noteId: String, val icon: String, val lines: List<MomentLine>, val source: LinkedSource? = null)
 
 data class MomentsSectionUi(val day: LocalDate, val rows: List<MomentRowUi>)
 
@@ -65,29 +72,38 @@ class MomentsViewModel @Inject constructor(
     /** Pull to refresh is running. */
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
-    private class Source(val data: NoteListData, val tagsByCreation: List<TagEntity>)
+    private class Source(val data: NoteListData, val tagsByCreation: List<TagEntity>, val days: ClosedRange<LocalDate>)
 
     private class Selection(val filter: NoteFilter, val tag: String?, val range: MomentsRange, val today: LocalDate)
 
-    private val source = combine(
-        db.noteDao().observeActive(),
-        db.noteCommentDao().observeActive(),
-        db.tagDao().observeActiveByCreation(),
-        db.sermonDao().observeActiveIds(),
-        db.youTubeVideoDao().observeActiveIds(),
-    ) { n, c, t, s, v -> Source(NoteListData(n, c, t.associate { it.id to it.name }, s.toSet(), v.toSet()), t) }
+    /** Only the window's notes (and their comments) are read; a new window re-queries (see `NoteDao.observeForMoments`). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val source = combine(range, today, ::Pair).distinctUntilChanged().flatMapLatest { (r, t) ->
+        val days = r.days(t)
+        val start = ReadingModel.startOfDay(days.start, zone)
+        val end = ReadingModel.startOfDay(days.endInclusive.plusDays(1), zone)
+        combine(
+            db.noteDao().observeForMoments(start, end),
+            db.noteCommentDao().observeForMoments(start, end),
+            db.tagDao().observeActiveByCreation(),
+            db.sermonDao().observeActiveIds(),
+            db.youTubeVideoDao().observeActiveIds(),
+        ) { n, c, t2, s, v -> Source(NoteListData(n, c, t2.associate { it.id to it.name }, s.toSet(), v.toSet()), t2, days) }
+    }
 
     private val selection = combine(filter, tag, range, today, ::Selection)
 
+    // The list is built off the main thread; the screen shows its empty/loading state until the first result.
     val state: StateFlow<MomentsState> = combine(source, db.userVerseDao().observeAll(), selection) { src, verses, sel ->
         val versesById = verses.associateBy { it.id }
         val data = src.data
-        val sections = MomentsBuilder.build(data, sel.filter, sel.tag, sel.range.days(sel.today), zone).map { section ->
+        val sections = MomentsBuilder.build(data, sel.filter, sel.tag, src.days, zone).map { section ->
             MomentsSectionUi(section.day, section.notes.map { note ->
                 val linkedSermon = note.sermonId != null && note.sermonId in data.activeSermonIds
                 MomentRowUi(
                     noteId = note.id,
                     icon = NoteBadges.badge(note, linkedSermon).icon,
+                    source = NoteBadges.linkedSource(note, linkedSermon),
                     lines = MomentsBuilder.lines(
                         note, VerseDisplay.displayContent(note, selectedVersions, versesById),
                         sermonMark = linkedSermon && note.noteType == NoteType.BibleVerse,
@@ -96,7 +112,7 @@ class MomentsViewModel @Inject constructor(
             })
         }
         MomentsState(sel.filter, sel.tag, src.tagsByCreation.map { it.name }, sel.range, sections, loaded = true)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MomentsState())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MomentsState())
 
     fun setFilter(value: NoteFilter) { filter.value = value }
 

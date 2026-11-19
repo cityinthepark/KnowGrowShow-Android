@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -34,6 +35,7 @@ import com.stoneofhope.stoneofhope.data.sermon.YouTubeLinkParser
 import com.stoneofhope.stoneofhope.ui.sermon.AudioBarViewModel
 import com.stoneofhope.stoneofhope.ui.sermon.CreateVideoSheet
 import com.stoneofhope.stoneofhope.ui.sermon.FloatingAudioBar
+import com.stoneofhope.stoneofhope.ui.sermon.LocalSermonNavigation
 import com.stoneofhope.stoneofhope.ui.sermon.IncomingShare
 import com.stoneofhope.stoneofhope.ui.sermon.SermonDestination
 import com.stoneofhope.stoneofhope.ui.sermon.SermonEditScreen
@@ -89,6 +91,7 @@ private object Routes {
     const val Main = "main"
     const val Account = "account"
     const val SyncConflicts = "syncConflicts"
+    const val Gamma = "gamma"
     const val ComingSoon = "comingSoon/{title}"
     const val FlashCards = "flashCards"
     const val Profile = "profile"
@@ -194,6 +197,7 @@ fun KnowGrowShowApp(
         modifier = Modifier.fillMaxSize(),
         color = KnowGrowShowThemeSurface
     ) {
+        CompositionLocalProvider(LocalSermonNavigation provides sermonNav) {
         Column(Modifier.fillMaxSize()) {
             NavHost(
                 navController = navController,
@@ -358,7 +362,11 @@ fun KnowGrowShowApp(
                         onOpenTags = { navController.navigate(Routes.MyTags) },
                         onOpenVersions = { navController.navigate(Routes.BibleVersions) },
                         onOpenAccount = { navController.navigate(Routes.Account) },
+                        onOpenGamma = { navController.navigate(Routes.Gamma) },
                     )
+                }
+                composable(Routes.Gamma) {
+                    com.stoneofhope.stoneofhope.ui.gamma.GammaScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.BibleVersions) {
                     BibleVersionsScreen(onBack = { navController.popBackStack() }, onOpenCopyright = { abbr -> navController.navigate("bibleVersion/$abbr") })
@@ -399,6 +407,7 @@ fun KnowGrowShowApp(
                 }
             }
             if (barBelowPage) FloatingAudioBar(Modifier.navigationBarsPadding())
+        }
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Sell
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -42,7 +43,7 @@ class ProfileViewModel @Inject constructor(private val versions: BibleVersionPre
 /** iOS `ProfileView` (the Today avatar): my tags, the Bible versions, and the Account section. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileScreen(onBack: () -> Unit, onOpenTags: () -> Unit, onOpenVersions: () -> Unit, onOpenAccount: () -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
+fun ProfileScreen(onBack: () -> Unit, onOpenTags: () -> Unit, onOpenVersions: () -> Unit, onOpenAccount: () -> Unit, onOpenGamma: () -> Unit, viewModel: ProfileViewModel = hiltViewModel()) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("profile")) {
         TopAppBar(
             title = { Text(stringResource(R.string.today_profile)) },
@@ -62,6 +63,12 @@ fun ProfileScreen(onBack: () -> Unit, onOpenTags: () -> Unit, onOpenVersions: ()
             leadingContent = { Icon(Icons.AutoMirrored.Outlined.MenuBook, null) },
             trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
             modifier = Modifier.testTag("profileVersions").clickable(onClick = onOpenVersions),
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.gamma_title)) },
+            leadingContent = { Icon(Icons.Outlined.GraphicEq, null) },
+            trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
+            modifier = Modifier.testTag("profileGamma").clickable(onClick = onOpenGamma),
         )
         // iOS shows this section only when `AppDistribution.accountSignInEnabled`; Android always has sign-in.
         Text(

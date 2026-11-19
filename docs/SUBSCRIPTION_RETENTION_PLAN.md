@@ -14,8 +14,8 @@
 | 5 | **到期后完全停止同步**（不做只读）。到期当天先推送一次提醒，之后云端不再读写；本机数据照常能用。 |
 | 6 | **提醒**：到期时、第 20 天、第 28 天，**服务器推送（FCM）为主**，App 内横幅 + 设置里的「通知」开关；邮件是可选的补充。 |
 | 7 | 订阅文档放顶层 **`subscriptions/{uid}`**（不放 `users/{uid}/meta/`）。 |
-| 8 | 订阅状态来源用 **RevenueCat**（以后可换，见 §8）。 |
-| 9 | **这一步不加付费墙**：没有订阅文档的账号 = "还没上订阅"，永远不清理，同步照常（老用户、现有 3 个用户不受影响）。 |
+| 8 | ~~订阅状态来源用 RevenueCat~~ **2026-11-11 改：不用 RevenueCat，直接接 Apple（App Store Server Notifications V2）和 Google（Play 实时通知）**，见 §10。 |
+| 9 | ~~这一步不加付费墙，没文档照常同步~~ **2026-11-12 改：只有 `active`（含免费试用）才同步。没有订阅文档 = 未订阅 = 不同步（只能本机）；`expired` 同样不同步。没有老用户（都没上线），不需要迁移。注册后立刻弹出订阅页（Apple 付款需用户确认，不能静默扣款）；关掉订阅页就是未订阅。读不到订阅状态（离线/失败）= 未知：已在同步的保持现状，第一次登录读不到就先不同步。无文档的账号仍永不清理（没上传过云端数据）。** |
 | 10 | 清理后用户续费：设备发现"云端被清空"时**不登出，直接把本机数据重新上传**（仅订阅有效时）。 |
 
 ## 2. 为什么订阅文档放 `subscriptions/{uid}`
@@ -51,6 +51,8 @@ match /subscriptions/{userId} {
 
 客户端的读法：`active` 或没有文档 → 同步照常；`expired` 且 `purgedAt == null` → 停止同步 + 横幅（倒计时用 `purgeAfter`）；`expired` 且已清理 → 停止同步 + 横幅"云端备份已清除，续订后本机数据会重新上传"。
 
+**2026-11-12 更新：** 现在只有 `active` 才同步；没有文档同样停同步（显示同一句提示，账号页订阅行显示"无"）。
+
 ## 4. 流程
 
 ```
@@ -84,19 +86,38 @@ KnowGrowShow-Firebase/functions/scripts/subscriptionDemo.sh
 
 ### 两边都要
 
-1. **登出**：只做本机退出（Android 已有 `AccountService.signOutKeepingLocalData`，它保留同步进度和删除记录，所以重新登录能接着同步）；顺手删掉本机在 `users/{uid}/devices/` 的那条记录和 `fcmToken`。去掉"登出并清空云端"（Android：`AccountService.signOutOfCloud` / `wipeCloud` / `pendingWipeUid` 一整套；`AccountViewModel`、`AccountScreen` 的文案和提示）。
-2. **读 `subscriptions/{uid}`**（监听）：按 §3 的读法停止/恢复同步；Account 页显示订阅状态；到期后显示横幅和倒计时。**没有文档按"未上订阅"，同步照常。**
-3. **云端被重置的处理**（Android `CloudSync.reconcileAccountEpoch`，iOS `AccountEpoch` 对应处）：订阅 `active` 时检测到重置 → 不登出，把本机所有数据标记为重新上传（相当于 `markAllUserScopedDataForResync`，但不走 `finishLocalSignOut`）；订阅状态未知/其他原因的重置仍按现在的方式处理。**重传前先清掉本机的"已同步墓碑"**（对应 `purgeAllTombstonesForCloudWipe`，云端已空，墓碑没有意义）。**重传不会产生重复**：每个文档 id 都是稳定 id，同 id 整文档覆盖（见 FIRESTORE_SYNC_CONTRACT §1、§2）；多台设备各自重传同样的 id 只会互相覆盖，后 push 的赢。原因：清理会连 epoch 一起删，续费后每台设备都会判定"云端被重置"，不改的话每台设备都会被登出。
-4. **设置 → 通知**：一个总开关；打开时才请求系统通知权限、取 FCM 令牌，写进 `users/{uid}/devices/{deviceId}.fcmToken`；关闭/登出时删除。加 6 条本地化文案（`subscription_{expired|day20|day28}_{title|body}`，三种语言），和 §4 的 key 一致。
+1. **登出**：只做本机退出（Android 已有 `AccountService.signOutKeepingLocalData`，它保留同步进度和删除记录，所以重新登录能接着同步）；顺手删掉本机在 `users/{uid}/devices/` 的那条记录和 `fcmToken`。去掉"登出并清空云端"（Android：`AccountService.signOutOfCloud` / `wipeCloud` / `pendingWipeUid` 一整套；`AccountViewModel`、`AccountScreen` 的文案和提示）。 ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
+2. **读 `subscriptions/{uid}`**（监听）：按 §3 的读法停止/恢复同步；Account 页显示订阅状态；到期后显示横幅和倒计时。**没有文档按"未上订阅"，同步照常。** ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
+3. **云端被重置的处理**（Android `CloudSync.reconcileAccountEpoch`，iOS `AccountEpoch` 对应处）：订阅 `active` 时检测到重置 → 不登出，把本机所有数据标记为重新上传（相当于 `markAllUserScopedDataForResync`，但不走 `finishLocalSignOut`）；订阅状态未知/其他原因的重置仍按现在的方式处理。**重传前先清掉本机的"已同步墓碑"**（对应 `purgeAllTombstonesForCloudWipe`，云端已空，墓碑没有意义）。**重传不会产生重复**：每个文档 id 都是稳定 id，同 id 整文档覆盖（见 FIRESTORE_SYNC_CONTRACT §1、§2）；多台设备各自重传同样的 id 只会互相覆盖，后 push 的赢。原因：清理会连 epoch 一起删，续费后每台设备都会判定"云端被重置"，不改的话每台设备都会被登出。 ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
+4. **设置 → 通知**：一个总开关；打开时才请求系统通知权限、取 FCM 令牌，写进 `users/{uid}/devices/{deviceId}.fcmToken`；关闭/登出时删除。加 6 条本地化文案（`subscription_{expired|day20|day28}_{title|body}`，三种语言），和 §4 的 key 一致。 ✅ iOS 已完成（分支 claude/ios-subscription-333982，2026-11-11）
 5. **RevenueCat**（做付费墙那一步时才接）：Firebase 登录成功后 `Purchases.logIn(firebaseUid)`，登出时 `logOut()`；**不要用匿名 id**（匿名用户的事件会被 webhook 忽略）。把购买流程放在自己的 `SubscriptionProvider` 接口后面，其他代码只读 `subscriptions/{uid}`（换服务商的成本因此很低，见 §8）。
 6. **"删除账号"**：新增后端函数（见 §7 待办）后接界面，提示"删除账号不会取消订阅，请到 App Store / Google Play 自己取消"。
 
+### 付费墙：什么时候允许购买（2026-11-11 定，做付费墙时实现）
+
+订阅属于购买时的那家商店，但状态按账号（uid）存；两个平台共用 `subscriptions/{uid}`，购买时都带上 uid（Apple `appAccountToken`，Google `obfuscatedAccountId`）。
+
+显示购买入口前先刷新一次 `subscriptions/{uid}`，然后：
+
+| 状态 | 购买入口 |
+|---|---|
+| 没有文档 / `expired` | 允许 |
+| `active`，离 `expiresAt` **超过 30 天** | **不允许**；只显示"已订阅，到期日 X" |
+| `active`，离 `expiresAt` **30 天以内**（续订窗口） | 允许 |
+
+- 30 天做成一个常量，方便改。
+- 取消了自动续订（`willRenew=false`）但没到期，也按上表处理。
+- 当前平台和文档的 `store` 不同（比如 Apple 订阅，现在在安卓上）：给用户一条提示，说明现有订阅来自另一家商店，要取消或管理得去那家商店。
+- 跨商店续订：旧商店的 `EXPIRATION` 事件在旧到期日才到，那时文档的到期时间已经被新购买改晚了。后端收到过期事件时，若文档里的 `expiresAt` 比该事件更晚就忽略，否则会把已续订的账号误判为过期。**后端目前有没有这条判断，要核对。**
+
 ### 只有 iOS
 
-- `CloudDataWipeService` / "登出云"流程改为本机登出；**iOS 现在登出会清云端并让其他设备掉线，改完不会了**，这是行为变化，Account 页文案要同步改。
+- `CloudDataWipeService` / "登出云"流程改为本机登出；**iOS 现在登出会清云端并让其他设备掉线，改完不会了**，这是行为变化，Account 页文案要同步改。 ✅ iOS 已完成
 - iOS 的 `emulator/firestore.rules` 已加订阅规则；`firebase.json` 已加 functions 配置（source 指向 `../KnowGrowShow-Firebase/functions`），`Scripts/start-firebase-emulators.sh` 改为 `--only auth,firestore,storage,functions` 并在启动前编译 functions。
 
 ## 7. 还没做 / 待办
+
+- **提醒不走服务器（2026-11-11 定）**：后端删掉 `sendExpiryReminders` / `deliverReminder`（第 20、28 天推送），设备上的 `fcmToken` 字段也不再用。提醒改为各端打开时读 `subscriptions/{uid}`，需要就本机提醒（iOS 已做横幅；Android、网页各自做）。**保留**写订阅状态的 webhook 和过期后清理云端数据的定时任务。
 
 - **`deleteAccount` 函数**（立即彻底删除）：调用者自己的 uid，删 `users/{uid}`、Storage、`private/{uid}`、`subscriptions/{uid}`、Auth 账号，并请求 RevenueCat 删除该用户（具体接口上线前查 RevenueCat 文档确认）。现有的 `endCloudSession`（删笔记密钥 + 让其他设备掉线）从此**不再用于登出**，只适合并入这个函数。
 - 邮件提醒（可选）：只给真实邮箱发；Apple "隐藏邮件" 的 `@privaterelay.appleid.com` 地址需先在 Apple 开发者后台登记发信域名/邮箱，否则收不到，建议跳过这类地址。要接邮件服务（如 Firebase 的 Trigger Email 扩展）。
@@ -104,7 +125,7 @@ KnowGrowShow-Firebase/functions/scripts/subscriptionDemo.sh
 - **隐私政策**要写明：订阅由 RevenueCat（数据处理方，数据存美国 AWS）处理，会收到 Firebase 用户 id、设备类型/系统版本、商店购买凭证，**不含邮箱和笔记内容**；订阅到期后云端数据保留 30 天再删除，账号和加密密钥保留；删除账号立即删除全部；App Store 隐私问卷和 Google Play 数据安全表同步填。RevenueCat 自己的数据保留规则（账号关闭后 6 年）也要了解。
 - 以后若要让服务器强制拦截到期用户的写入（现在只靠客户端停同步），可在规则里读 `subscriptions/{uid}`，每次读写多一次文档读取，暂不做。
 
-## 8. RevenueCat 备忘（2026-11-10 查的，数字以官网为准）
+## 8. RevenueCat 备忘（已放弃，仅留档；2026-11-10 查的，数字以官网为准）
 
 - 每月追踪收入 2,500 美元以内免费，超过按 **1%**（是按全部金额还是只算超出部分、是否按商店抽成前计算，官网没写清，上线前确认）。
 - 备选：Adapty（5,000 美元免费，之后 1%）、Apphud（约 1 万美元免费，未核实官网）、Qonversion（约 7,000～1 万免费，之后 0.6%～0.8%），或直接接 App Store Server Notifications V2 + Google Play 实时通知（无第三方费用，工作量大很多）。
@@ -121,3 +142,20 @@ KnowGrowShow-Firebase/functions/scripts/subscriptionDemo.sh
 - **内容相同但 id 不同的不会去重**（例如两台设备各自新建了一条看起来一样的笔记；契约里"感想 Note 不去重"）。
 - 只考虑"一个订阅商品 = 一个权益"；多档位/家庭共享要再扩展。
 - Firebase 仓库里 `getNoteEncryptionKey`、`provisionKeyOnSignup`、`endCloudSession` 等至今**未提交**（`git status` 显示 untracked / modified，是别的会话的改动），本次的新文件也都**没有提交**；`admin.ts`（加了 Storage 桶）、`index.ts`、`firestore.rules`、`.secret.local.example` 是在别人未提交改动的基础上追加的几行。
+
+
+## 10. 不用 RevenueCat：后端要改什么（2026-11-11 定）
+
+订阅只属于购买它的商店，状态按账号存在 `subscriptions/{uid}`，客户端读法、清理、规则都不变。只换"谁来写这份文档"：
+
+- **Apple**：App Store Connect 填通知地址（V2）；后端校验 JWS 签名；购买时带 `appAccountToken` = Firebase uid，通知里据此找回 uid。退款、宽限期、扣款重试都由商店处理，后端只把通知里的结果写成到期日和状态。
+- **Google**：Play 实时通知（Pub/Sub）；购买时带 `obfuscatedAccountId` = Firebase uid；通知里不带到期日，收到后要调 Play Developer API 查订阅当前状态再写入。
+- 两家都写同一份 `subscriptions/{uid}`，`store` 字段区分来源。写入前比较 `expiresAt`：事件的到期时间早于文档里的，就忽略（见 §6 付费墙）。
+- 替换 `revenueCatWebhook`；`REVENUECAT_WEBHOOK_AUTH`、隐私政策里的 RevenueCat 说明、RevenueCat 后台配置都不再需要。
+- 先做 iOS（Apple），Android 上订阅时再做 Google 这一路。
+
+## 11. 购买流程与 Apple 的 appAccountToken（2026-11-12）
+
+- 注册（登录）成功后，没有有效订阅就弹订阅页：显示价格和周期、自动续费说明、"订阅"按钮（Apple 付款弹窗由用户确认）、"恢复购买"、"管理订阅"。关掉订阅页 = 暂不订阅，账号还在，本机照常用，不同步。
+- 要给新用户免费试用（在 App Store Connect 给订阅设"首次试用"优惠）；试用期内 Apple 的通知把状态写成 `active`，到期未转正就走过期流程。
+- **注意：Apple 的 `appAccountToken` 必须是 UUID，不能直接填 Firebase uid。** 做法：客户端首次购买前生成一个随机 UUID，写入 `users/{uid}/meta/billing`（字段 `appAccountToken`），后端收到 Apple 通知后用这个 token 反查 uid（`collectionGroup('meta')` 查 `appAccountToken`，需要建索引）。Google 的 `obfuscatedAccountId` 是任意字符串（≤64 字符），可以直接填 uid。

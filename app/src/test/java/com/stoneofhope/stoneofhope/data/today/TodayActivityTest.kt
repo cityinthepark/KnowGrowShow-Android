@@ -168,7 +168,7 @@ class TodayActivityTest {
     }
 
     @Test
-    fun anOlderSermonOrVideoWrittenOnTodayShowsInTodaysLists() = runTest {
+    fun anOlderSermonOrVideoWrittenInTodayShowsInTodaysLists_commentsDoNotCount() = runTest {
         val olderSermon = SermonEntity(id = id(), title = "Old", createdAt = yesterday, preachedOn = "20261025")
         val commentedSermon = SermonEntity(id = id(), title = "Commented", createdAt = yesterday, preachedOn = "20261020")
         val untouched = SermonEntity(id = id(), title = "Untouched", createdAt = yesterday, preachedOn = "20261019")
@@ -193,11 +193,22 @@ class TodayActivityTest {
             )
         )
         val a = activity()
-        assertEquals(setOf("Old", "Commented"), a.sermons.map { it.sermon.title }.toSet())
-        assertEquals(setOf("old", "cmt"), a.videos.map { it.video.youtubeID }.toSet())
-        // Yesterday's own list doesn't pick up today's writing, and the untouched ones stay out everywhere.
-        val yesterdayActivity = repo.observeActivity(LocalDate.of(2026, 10, 25), zone, isToday = false).first()
-        assertTrue("Untouched" !in yesterdayActivity.sermons.map { it.sermon.title })
+        assertEquals("iOS 377aa87: only notes written today count, not comments", setOf("Old"), a.sermons.map { it.sermon.title }.toSet())
+        assertEquals(setOf("old"), a.videos.map { it.video.youtubeID }.toSet())
+    }
+
+    @Test
+    fun aReflectionOnAnEarlierVerseAnchorDoesNotPutItsSermonOnTodaysList() = runTest {
+        val sermon = SermonEntity(id = id(), title = "Old", createdAt = yesterday, preachedOn = "20260925")
+        db.sermonDao().upsert(sermon)
+        val anchor = note(NoteType.BibleVerse, Instant.parse("2026-09-25T03:00:00Z")) {
+            copy(content = "·", bookOrd = 43, chapterOrd = 3, verseStart = 16, verseEnd = 16, versionAbbr = "KJV", sermonId = sermon.id)
+        }
+        val reflection = note(NoteType.Note) { copy(content = "looking again", bookOrd = 43, chapterOrd = 3, verseStart = 16, verseEnd = 16, versionAbbr = "KJV", sermonId = sermon.id) }
+        db.noteDao().upsertAll(listOf(anchor, reflection))
+        val a = activity()
+        assertTrue(a.sermons.isEmpty())
+        assertEquals("but the reflection counts as the anchor's activity today", 1, a.count(TileKind.Bible))
     }
 
     @Test

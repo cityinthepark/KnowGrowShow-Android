@@ -65,6 +65,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stoneofhope.stoneofhope.R
+import com.stoneofhope.stoneofhope.ui.notes.rememberOpenSource
 import com.stoneofhope.stoneofhope.data.notes.NoteSwipeSequence
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.notes.MomentLine
@@ -152,7 +153,7 @@ fun MomentsScreen(onOpenNote: (noteId: String) -> Unit, viewModel: MomentsViewMo
     }
 }
 
-/** "Moments", then the type, tag and date menus (iOS puts them on one line; two fit a phone better). */
+/** "Moments", the type chips (as in the note list), then the tag and date menus. */
 @Composable
 private fun Header(state: MomentsState, onFilter: (NoteFilter) -> Unit, onTag: (String?) -> Unit, onRange: () -> Unit) {
     val c = AppTheme.colors
@@ -163,11 +164,12 @@ private fun Header(state: MomentsState, onFilter: (NoteFilter) -> Unit, onTag: (
             color = c.neutral100,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
+        // The same type chips as the note list.
+        Box(Modifier.padding(top = 6.dp)) { com.stoneofhope.stoneofhope.ui.notes.TypeChipsRow(state.filter, onFilter) }
         Row(
-            Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TypeMenu(state.filter, onFilter)
             TagMenu(state.tag, state.tagNames, onTag)
             MenuPill(
                 label = rangeLabel(state.range),
@@ -175,30 +177,6 @@ private fun Header(state: MomentsState, onFilter: (NoteFilter) -> Unit, onTag: (
                 onClick = onRange,
                 tag = "momentsRange",
             )
-        }
-    }
-}
-
-@Composable
-private fun TypeMenu(selected: NoteFilter, onSelect: (NoteFilter) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        MenuPill(
-            label = selected.chipLabel(),
-            leading = selected.icon().takeIf { it.isNotEmpty() }?.let { emoji -> { Text(emoji, fontSize = 14.sp) } },
-            onClick = { open = true },
-            tag = "momentsType",
-            dropdown = true,
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            NoteFilter.entries.forEach { f ->
-                DropdownMenuItem(
-                    text = { Text(listOf(f.icon(), f.chipLabel()).filter { it.isNotEmpty() }.joinToString("  ")) },
-                    leadingIcon = { CheckSlot(f == selected) },
-                    onClick = { onSelect(f); open = false },
-                    modifier = Modifier.testTag("momentsType_${f.name}"),
-                )
-            }
         }
     }
 }
@@ -280,13 +258,20 @@ private fun MomentRow(row: MomentRowUi, onClick: () -> Unit) {
         Text(row.icon, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            row.lines.forEach { line ->
-                when (line) {
-                    is MomentLine.Reference -> {
-                        val mark = if (line.sermonMark) "  " + NoteBadges.typeIcon(NoteType.SermonNote) else ""
-                        Text(line.text + mark, style = textStyle(15, 1.35f), color = c.neutral100)
+            row.lines.forEachIndexed { index, line ->
+                val text = when (line) {
+                    is MomentLine.Reference -> line.text
+                    is MomentLine.Body -> line.text
+                }
+                if (index == 0 && row.source != null) {
+                    // iOS 78ec8d3: the sermon / video label beside the first line opens that sermon or video.
+                    val open = rememberOpenSource(row.source)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text, style = textStyle(15, 1.35f), color = c.neutral100, modifier = Modifier.weight(1f, fill = false))
+                        Text("  " + row.source.icon, style = textStyle(15), modifier = if (open != null) Modifier.clickable(onClick = open).testTag("momentSource_${row.noteId}") else Modifier)
                     }
-                    is MomentLine.Body -> Text(line.text, style = textStyle(15, 1.35f), color = c.neutral100)
+                } else {
+                    Text(text, style = textStyle(15, 1.35f), color = c.neutral100)
                 }
             }
         }

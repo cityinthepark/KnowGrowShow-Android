@@ -41,6 +41,19 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 ORDER BY createdAt DESC")
     fun observeActive(): Flow<List<NoteEntity>>
 
+    /**
+     * What the Moments feed for [start, end) reads: notes created in the window, notes commented in it, and
+     * every verse anchor (reflections look their parent anchor up by verse, whatever its date). Everything
+     * else in the table can't show up in the window, so it isn't read.
+     */
+    @Query(
+        "SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 AND (noteType = 'bibleVerse' " +
+            "OR (createdAt >= :start AND createdAt < :end) " +
+            "OR id IN (SELECT noteId FROM noteComments WHERE deletedAt IS NULL AND isDeleted = 0 " +
+            "AND createdAt >= :start AND createdAt < :end)) ORDER BY createdAt DESC"
+    )
+    fun observeForMoments(start: Instant, end: Instant): Flow<List<NoteEntity>>
+
     /** Active notes created in [start, end) — iOS day matching uses `createdAt`, never `updatedAt`. */
     @Query(
         "SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 " +
@@ -145,6 +158,16 @@ interface NoteCommentDao {
     /** Every active comment (note lists match tags, stars and days through them). */
     @Query("SELECT * FROM noteComments WHERE deletedAt IS NULL AND isDeleted = 0 ORDER BY createdAt")
     fun observeActive(): Flow<List<NoteCommentEntity>>
+
+    /** Every active comment of the notes [com.stoneofhope.stoneofhope.data.local.dao.NoteDao.observeForMoments] returns. */
+    @Query(
+        "SELECT * FROM noteComments WHERE deletedAt IS NULL AND isDeleted = 0 AND noteId IN (" +
+            "SELECT id FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 AND (noteType = 'bibleVerse' " +
+            "OR (createdAt >= :start AND createdAt < :end) " +
+            "OR id IN (SELECT noteId FROM noteComments WHERE deletedAt IS NULL AND isDeleted = 0 " +
+            "AND createdAt >= :start AND createdAt < :end))) ORDER BY createdAt"
+    )
+    fun observeForMoments(start: Instant, end: Instant): Flow<List<NoteCommentEntity>>
 
     /** Comments carry their note's `sermonId` (iOS `addNoteComment`); a merge moves them along. */
     @Query("SELECT * FROM noteComments WHERE deletedAt IS NULL AND isDeleted = 0 AND sermonId = :sermonId")

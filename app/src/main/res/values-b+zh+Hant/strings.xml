@@ -115,6 +115,7 @@
     <string name="label_sermon_note">講道筆記</string>
     <string name="label_flash_card">記憶卡片</string>
     <string name="label_personal_growth">屬靈成長</string>
+    <string name="label_bible_verse">金句</string>
     <string name="label_chapter">章</string>
     <string name="time_just_now">剛剛</string>
     <string name="note_delete_title">刪除筆記？</string>
@@ -574,4 +575,10 @@
     <string name="sync_conflict_err_missing">其他裝置的版本已不在雲端。</string>
     <string name="sync_conflict_err_unreadable">暫時無法讀取其他裝置的版本，請同步後重試。</string>
     <string name="sync_conflict_err_network">無法連線雲端，請檢查網路後重試。</string>
+    <string name="gamma_title">40 赫茲聲音</string>
+    <string name="gamma_mode_pulse">脈衝音（更容易聽到）</string>
+    <string name="gamma_mode_pure">純 40 赫茲正弦波</string>
+    <string name="gamma_play">播放</string>
+    <string name="gamma_stop">停止</string>
+    <string name="gamma_hint">僅在此頁面開啟時播放。手機喇叭很難播放純 40 赫茲的聲音——請使用耳機，或選擇脈衝音。</string>
 </resources>

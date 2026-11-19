@@ -123,6 +123,7 @@
     <string name="label_sermon_note">Sermon Note</string>
     <string name="label_flash_card">Flashcard</string>
     <string name="label_personal_growth">Personal Growth</string>
+    <string name="label_bible_verse">Bible Verse</string>
     <string name="label_chapter">Chapter</string>
     <string name="time_just_now">Just now</string>
     <string name="note_delete_title">Delete Note?</string>
@@ -595,4 +596,10 @@
     <string name="sync_conflict_err_missing">The other device\'s version no longer exists in the cloud.</string>
     <string name="sync_conflict_err_unreadable">The other device\'s version can\'t be read yet. Try again after syncing.</string>
     <string name="sync_conflict_err_network">Couldn\'t reach the cloud. Check your connection and try again.</string>
+    <string name="gamma_title">Sound 40 Hz</string>
+    <string name="gamma_mode_pulse">Pulsed tone (easier to hear)</string>
+    <string name="gamma_mode_pure">Pure 40 Hz sine</string>
+    <string name="gamma_play">Play</string>
+    <string name="gamma_stop">Stop</string>
+    <string name="gamma_hint">Plays only while this page is open. Phone speakers cannot reproduce a pure 40 Hz sine well — use headphones, or the pulsed tone.</string>
 </resources>

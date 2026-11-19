@@ -4,6 +4,7 @@ import android.icu.text.DateIntervalFormat
 import android.icu.util.DateInterval
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.stoneofhope.stoneofhope.R
+import com.stoneofhope.stoneofhope.data.notes.LinkedSource
+import com.stoneofhope.stoneofhope.ui.sermon.LocalSermonNavigation
+import com.stoneofhope.stoneofhope.ui.sermon.open
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.notes.NoteBadge
 import com.stoneofhope.stoneofhope.data.notes.NoteBadgeTitle
@@ -136,14 +140,31 @@ fun NoteFilter.icon(): String = when (this) {
     NoteFilter.Starred -> "⭐"
 }
 
-/** The type chip: emoji + name on the type's chip colors, fully rounded (design §1.1). */
+/**
+ * The type chip: emoji + name on the type's chip colors, fully rounded (design §1.1). With a linked sermon or
+ * video (iOS `LinkedSourceButton`) a plain chip is itself the button that opens it; a verse or chapter chip
+ * gets a small 📖 / ▶️ beside it that does.
+ */
 @Composable
-fun TypeChip(badge: NoteBadge, modifier: Modifier = Modifier, size: Int = 12) {
+fun TypeChip(badge: NoteBadge, modifier: Modifier = Modifier, size: Int = 12, text: String? = null) {
     val pair = badge.tint.chip(AppTheme.colors)
-    Pill(pair.background, modifier) {
-        Text("${badge.icon} ${badge.label()}", style = textStyle(size, weight = FontWeight.Bold), color = pair.foreground, maxLines = 1)
-        if (badge.sermonMark) Text(" " + NoteBadges.typeIcon(NoteType.SermonNote), style = textStyle(size))
+    val open = rememberOpenSource(badge.source)
+    val tappable = if (open != null && badge.chipIsSource) modifier.clickable(onClick = open) else modifier
+    Pill(pair.background, tappable) {
+        Text("${badge.icon} ${text ?: badge.label()}", style = textStyle(size, weight = FontWeight.Bold), color = pair.foreground, maxLines = 1)
+        val source = badge.source
+        if (source != null && !badge.chipIsSource) {
+            Text(" " + source.icon, style = textStyle(size), modifier = if (open != null) Modifier.clickable(onClick = open) else Modifier)
+        }
     }
+}
+
+/** What tapping a note's sermon / video label does; null when there is nothing to open or no navigation here. */
+@Composable
+fun rememberOpenSource(source: LinkedSource?): (() -> Unit)? {
+    val nav = LocalSermonNavigation.current ?: return null
+    if (source == null) return null
+    return { source.open(nav, java.time.LocalDate.now()) }
 }
 
 /** "🙌 Answered" on the answered tile color with the darker answered ink. */

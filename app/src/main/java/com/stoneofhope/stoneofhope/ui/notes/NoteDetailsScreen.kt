@@ -3,11 +3,14 @@ package com.stoneofhope.stoneofhope.ui.notes
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.composed
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import com.stoneofhope.stoneofhope.data.notes.LinkedSource
 import com.stoneofhope.stoneofhope.data.notes.NoteSwipeSequence
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -151,25 +154,29 @@ fun NoteDetailsScreen(onBack: () -> Unit, onOpenNeighbor: (noteId: String) -> Un
             TopBar(card, onBack, onMenu = { card?.let { actions.open(it.note.id) } })
             if (card == null) return@Column
             val note = card.note
-            val linkedVerse = state.verse?.takeIf { !card.isAnchor }
+            val linkedVerse = state.verse
+            val sourceTitle by viewModel.sourceTitle.collectAsStateWithLifecycle()
             LazyColumn(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f).testTag("noteDetails"),
             ) {
+                // A note written in a sermon or video: its title, tappable, at the top (a sermon / video note itself carries it in the title bar).
+                val source = card.badge.source
+                if (source != null && note.noteType != NoteType.SermonNote && note.noteType != NoteType.YouTubeVideo) {
+                    item(key = "source") { SourceRow(source, sourceTitle) }
+                }
                 if (linkedVerse != null) {
                     item(key = "linkedVerse") {
                         Surface(shape = RoundedCornerShape(16.dp), color = c.surface0, border = BorderStroke(1.dp, c.neutral20), modifier = Modifier.fillMaxWidth().testTag("linkedVerse")) {
-                            Column { VerseArea(linkedVerse, foldable = true, divider = false, moreVersions = state.moreVersions) }
+                            Column { VerseArea(linkedVerse, foldable = !card.isAnchor, divider = false, moreVersions = state.moreVersions) }
                         }
                     }
                 }
                 item(key = "card") {
                     NoteCard(
                         card = card,
-                        anchorVerse = state.verse?.takeIf { card.isAnchor },
-                        moreVersions = state.moreVersions,
-                        onAction = { viewModel.onAction(note, it) },
+                                                onAction = { viewModel.onAction(note, it) },
                         onSub = { actions.openSub(note.id, it) },
                         onComment = { composerFocus.requestFocus() },
                         modifier = Modifier.padding(bottom = 12.dp),
@@ -211,7 +218,9 @@ private fun TopBar(card: NoteCardUi?, onBack: () -> Unit, onMenu: () -> Unit) {
             Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, modifier = Modifier.size(20.dp))
         }
         if (card != null) {
-            TypeChip(card.badge, size = 13, modifier = Modifier.align(Alignment.Center))
+            // iOS: a Bible verse note's chip names the type; its reference is on the verse card below.
+            val typeName = if (card.isAnchor) stringResource(R.string.label_bible_verse) else null
+            TypeChip(card.badge, size = 13, text = typeName, modifier = Modifier.align(Alignment.Center))
             RoundButton(onClick = onMenu, description = stringResource(R.string.action_more), modifier = Modifier.align(Alignment.CenterEnd).testTag("detailsMenu")) {
                 Icon(Icons.Filled.MoreHoriz, null, modifier = Modifier.size(20.dp))
             }
@@ -227,8 +236,6 @@ private fun TopBar(card: NoteCardUi?, onBack: () -> Unit, onMenu: () -> Unit) {
 @Composable
 private fun NoteCard(
     card: NoteCardUi,
-    anchorVerse: ResolvedVerse?,
-    moreVersions: List<ResolvedVerse>,
     onAction: (NoteAction) -> Unit,
     onSub: (Sub) -> Unit,
     onComment: () -> Unit,
@@ -260,7 +267,6 @@ private fun NoteCard(
                     }
                 }
             }
-            if (anchorVerse != null) VerseArea(anchorVerse, foldable = false, divider = false, moreVersions = moreVersions)
             HorizontalDivider(color = c.neutral20)
             NoteDetailActionBar(card, onAction, onSub, onComment)
         }
@@ -647,8 +653,11 @@ internal fun Composer(
     focusRequester: FocusRequester,
     onSend: (String, Boolean) -> Unit,
     top: (@Composable () -> Unit)? = null,
+    /** The chapter verse page: after a prayer / note is added, the keyboard goes away. */
+    dismissKeyboardOnSend: Boolean = false,
 ) {
     val c = AppTheme.colors
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var text by rememberSaveable { mutableStateOf("") }
     var answered by rememberSaveable { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -703,6 +712,7 @@ internal fun Composer(
                     onSend(text.trim(), markAnswered)
                     text = ""
                     answered = false
+                    if (dismissKeyboardOnSend) focusManager.clearFocus()
                 },
                 enabled = canSend,
                 shape = CircleShape,
@@ -734,6 +744,26 @@ private fun Modifier.swipeBetweenNotes(onStep: (Int) -> Unit): Modifier = compos
                 if (!change.pressed) break
             }
             NoteSwipeSequence.swipeStep(total.x / density, total.y / density, down.position.x / density, widthDp)?.let(onStep)
+        }
+    }
+}
+
+/** iOS `sourceRow`: the sermon's or video's title with a chevron; tap opens it. */
+@Composable
+private fun SourceRow(source: LinkedSource, title: String?) {
+    val c = AppTheme.colors
+    val open = rememberOpenSource(source)
+    val fallback = stringResource(if (source.sermonId != null) R.string.chip_sermon else R.string.chip_video)
+    Surface(
+        onClick = { open?.invoke() }, enabled = open != null,
+        shape = RoundedCornerShape(10.dp), color = c.surface0,
+        modifier = Modifier.fillMaxWidth().testTag("noteSource"),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(source.icon, style = textStyle(15))
+            Spacer(Modifier.width(8.dp))
+            Text(title ?: fallback, style = textStyle(14), color = c.neutral100, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = c.neutral50, modifier = Modifier.size(18.dp))
         }
     }
 }

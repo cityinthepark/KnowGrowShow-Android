@@ -188,17 +188,20 @@ class NoteActionRepositoryTest {
         assertEquals(1, comments(prayer.id).size)
     }
 
-    @Test fun commentOnAVerseAnchorIsAReflectionNote() = runTest {
+    /** iOS a02cd6b: a comment on a verse anchor is a plain comment of that anchor, saved with the verse ref. */
+    @Test fun commentOnAVerseAnchorIsACommentOfThatAnchor() = runTest {
         val anchor = insert(NoteType.BibleVerse) {
             copy(content = NoteVerseAnchor.PLACEHOLDER, bookOrd = 43, chapterOrd = 3, verseStart = 16, verseEnd = 16, versionAbbr = "KJV", refKey = "VS:43:3:16-16")
         }
         actions.addComment(anchor.id, "so loved", zone)
-        assertTrue(comments(anchor.id).isEmpty())
         val all = db.noteDao().observeActive().first()
-        assertEquals(1, all.count { it.noteType == NoteType.BibleVerse })
-        with(all.single { it.noteType == NoteType.Note }) {
+        assertEquals("no anchor and no note is made for today", listOf(anchor.id), all.map { it.id })
+        with(comments(anchor.id).single()) {
             assertEquals("so loved", content)
             assertEquals(listOf(43, 3, 16, 16), listOf(bookOrd, chapterOrd, verseStart, verseEnd))
+            assertEquals("KJV", versionAbbr)
+            assertEquals("VS:43:3:16-16", refKey)
+            assertTrue(needsSync)
         }
     }
 

@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.stoneofhope.stoneofhope.R
 import com.stoneofhope.stoneofhope.data.local.entity.SermonEntity
+import com.stoneofhope.stoneofhope.data.notes.LinkedSource
 import com.stoneofhope.stoneofhope.data.sermon.SermonRepository
 import com.stoneofhope.stoneofhope.data.sermon.SermonRules
 import com.stoneofhope.stoneofhope.data.sermon.YouTubeLinkParser
@@ -74,6 +75,18 @@ class SermonNavigation(
     val openReader: (sermonId: String) -> Unit,
     val openVideo: (youtubeID: String) -> Unit,
 )
+
+/** The app's sermon / video navigation, for small shared labels (a note's sermon or video label) that open one. */
+val LocalSermonNavigation = androidx.compose.runtime.staticCompositionLocalOf<SermonNavigation?> { null }
+
+/** iOS `LinkedSourceButton.open`: a sermon from today opens its note page, an older one the reader; a video its page. */
+fun LinkedSource.open(nav: SermonNavigation, today: java.time.LocalDate, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()) {
+    when {
+        sermonId != null ->
+            if (createdAt.atZone(zone).toLocalDate() == today) nav.openSermon(sermonId, VideoEntry.Default) else nav.openReader(sermonId)
+        youtubeID != null -> nav.openVideo(youtubeID)
+    }
+}
 
 /** Listen and Merge for sermon rows on Today, the Calendar and the chapter page. */
 @HiltViewModel

@@ -83,13 +83,27 @@ sealed interface NoteBadgeTitle {
     data class Label(val label: NoteLabel) : NoteBadgeTitle
 }
 
+/**
+ * The sermon or video a note is linked to (iOS `hasLinkedSource` / `LinkedSourceButton`): what its label opens.
+ * A live sermon wins over a video. [createdAt] decides how a sermon opens: a note from today goes to its note
+ * page, an older one to the reader.
+ */
+data class LinkedSource(val sermonId: String?, val youtubeID: String?, val createdAt: java.time.Instant) {
+    val icon: String get() = if (sermonId != null) NoteBadges.typeIcon(NoteType.SermonNote) else NoteBadges.typeIcon(NoteType.YouTubeVideo)
+}
+
 data class NoteBadge(
     val icon: String,
     val title: NoteBadgeTitle,
     val tint: NoteTint,
     /** 📖 after a verse reference when the anchor belongs to a (live) sermon. */
     val sermonMark: Boolean = false,
-)
+    /** Set when the note is linked to a live sermon or a video: tapping the label opens it. */
+    val source: LinkedSource? = null,
+) {
+    /** iOS `isDefaultBadgeShown`: a plain type chip is itself the sermon / video label; verse and chapter chips get a small icon beside them. */
+    val chipIsSource: Boolean get() = source != null && title is NoteBadgeTitle.Label
+}
 
 object NoteBadges {
     const val BIBLE_ICON = "✝️"
@@ -120,7 +134,18 @@ object NoteBadges {
     }
 
     /** iOS `NoteHeaderBadgeView.body` + `headerBadgeIconContent` / `headerBadgeTitle` / `headerBadgeIconTint`. */
-    fun badge(note: NoteEntity, hasLinkedSermon: Boolean): NoteBadge {
+    fun badge(note: NoteEntity, hasLinkedSermon: Boolean): NoteBadge = withSource(plainBadge(note, hasLinkedSermon), linkedSource(note, hasLinkedSermon))
+
+    /** iOS `Note.hasLinkedSource`: a live sermon, or any video id. */
+    fun linkedSource(note: NoteEntity, hasLinkedSermon: Boolean): LinkedSource? = when {
+        hasLinkedSermon && note.sermonId != null -> LinkedSource(note.sermonId, null, note.createdAt)
+        !note.youtubeID.isNullOrBlank() -> LinkedSource(null, note.youtubeID.trim(), note.createdAt)
+        else -> null
+    }
+
+    private fun withSource(badge: NoteBadge, source: LinkedSource?) = if (source == null) badge else badge.copy(source = source)
+
+    private fun plainBadge(note: NoteEntity, hasLinkedSermon: Boolean): NoteBadge {
         val tint = tint(note)
         val verseRef = note.bibleVerseRef
         if ((note.noteType == NoteType.BibleVerse || note.noteType == NoteType.FlashCard) && verseRef != null) {

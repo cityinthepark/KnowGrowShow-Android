@@ -50,9 +50,13 @@ object MomentsBuilder {
     fun build(data: NoteListData, filter: NoteFilter, tagName: String?, days: ClosedRange<LocalDate>, zone: ZoneId): List<MomentsSection> {
         fun day(instant: Instant) = instant.atZone(zone).toLocalDate()
         val rules = NoteFilterRules(data)
-        val latestComment: Map<String, Instant> = data.comments
-            .filter { it.deletedAt == null && !it.isDeleted && day(it.createdAt) in days }
-            .mapNotNull { c -> c.noteId?.let { it to c.createdAt } }
+        val latestComment: Map<String, Instant> = (
+            data.comments
+                .filter { it.deletedAt == null && !it.isDeleted && day(it.createdAt) in days }
+                .mapNotNull { c -> c.noteId?.let { it to c.createdAt } } +
+                // A verse reflection counts as its anchor's activity that day (iOS `reflectionActivity`).
+                NoteRelations.reflectionActivity(data.notes, zone).filter { day(it.second) in days }
+            )
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, times) -> times.max() }
 

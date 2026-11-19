@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -127,7 +128,10 @@ private fun BookRow(
     onOpenChapter: (Int) -> Unit,
 ) {
     val colors = AppTheme.colors
-    Surface(shape = RoundedCornerShape(16.dp), color = colors.surface0, modifier = Modifier.fillMaxWidth()) {
+    // iOS 3caf2fc: a book being read (started, not finished) is tinted so it stands out in the long list.
+    val inProgress = log.progress != null && !log.isCompleted
+    val rowColor = if (inProgress) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f).compositeOver(colors.surface0) else colors.surface0
+    Surface(shape = RoundedCornerShape(16.dp), color = rowColor, modifier = Modifier.fillMaxWidth().testTag("bookRow_${book.ord}")) {
         Column(Modifier.padding(horizontal = 12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

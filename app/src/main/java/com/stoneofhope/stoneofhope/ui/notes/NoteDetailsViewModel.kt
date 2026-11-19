@@ -27,6 +27,9 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import com.stoneofhope.stoneofhope.data.sermon.SermonRules
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -98,18 +101,33 @@ class NoteDetailsViewModel @Inject constructor(
         val blocks = VerseDisplay.versionBlocks(note, selectedVersions, ctx.verses, ctx.marks)
         val verse = blocks.firstOrNull()?.resolved
             ?: VerseDisplay.resolve(note, ctx.verses, ctx.marks)?.takeIf { note.noteType == NoteType.BibleVerse || it.combinedContent.isNotBlank() }
+        val ownComments = comments.map { it.threadItem(tagNames) }
+        // An anchor lists its own comments (iOS a02cd6b) together with the reflections written on its verse on any day.
         val items = if (note.noteType == NoteType.BibleVerse) {
-            NoteRelations.reflections(note, ctx.allNotes, zone).map {
+            ownComments + NoteRelations.reflections(note, ctx.allNotes, zone).map {
                 ThreadItem(it.id, it.content, false, it.createdAt, it.starLevel, it.tagIds, it.tagIds.mapNotNull(tagNames::get), isReflection = true)
             }
         } else {
-            comments.map { it.threadItem(tagNames) }
+            ownComments
         }
         // iOS `noteTimelineRows`: the answered day is `answeredAt ?? updatedAt` while answered.
         val answeredAt = if (note.isAnswered == true) note.answeredAt ?: note.updatedAt else null
         val days = NoteThread.build(items, pinLog?.pinnedDays.orEmpty(), answeredAt, zone)
         NoteDetailsState(card, verse, blocks.drop(1).map { it.resolved }, days, NoteThread.count(items), ctx.tags, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteDetailsState())
+
+    /** The title of the sermon or video this note is linked to, for the row at the top (iOS f4b8e44). */
+    val sourceTitle: StateFlow<String?> = state
+        .map { it.card?.badge?.source }
+        .distinctUntilChanged()
+        .map { source ->
+            when {
+                source == null -> null
+                source.sermonId != null -> db.sermonDao().getById(source.sermonId)?.let(SermonRules::displayTitle)
+                else -> source.youtubeID?.let { db.youTubeVideoDao().getById(it)?.title }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
         // iOS: refresh today's pin ledger on appear; verse-linked notes fill their verse text.

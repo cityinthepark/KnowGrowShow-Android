@@ -132,24 +132,14 @@ class NoteActionRepository @Inject constructor(
     }
 
     /**
-     * iOS `addNoteComment`. On a `.bibleVerse` anchor this writes a reflection `.note` instead (through
-     * `saveVerseReference`, so like iOS it lands on today's anchor for that verse). Other notes get a
-     * `NoteComment` that copies the note's anchor (not for prayers, whose anchor is the prayer's own
-     * metadata) and its sermon / video link.
+     * iOS `addNoteComment`: a `NoteComment` that copies the note's anchor (not for prayers, whose anchor is
+     * the prayer's own metadata) and its sermon / video link. That holds for a `.bibleVerse` anchor too: the
+     * comment stays with that anchor, saved with the verse reference, and no separate reflection note is made.
      */
     suspend fun addComment(noteId: String, content: String, zone: ZoneId = ZoneId.systemDefault()) {
         val text = SwiftText.trim(content)
         if (text.isEmpty()) return
         val note = noteDao.getById(noteId) ?: return
-        if (note.noteType == NoteType.BibleVerse) {
-            val start = note.verseStart ?: return
-            val sermonId = note.sermonId?.takeIf { id -> db.sermonDao().getById(id)?.let { it.deletedAt == null } == true }
-            notes.saveVerseReference(
-                note.bookOrd ?: return, note.chapterOrd ?: return, start, note.verseEnd ?: start, note.versionAbbr,
-                userVerseContents = emptyMap(), reflectionText = text, sermonId = sermonId, youtubeID = note.youtubeID, zone = zone,
-            )
-            return
-        }
         val now = clock.instant()
         db.withTransaction {
             val live = noteDao.getById(noteId) ?: return@withTransaction

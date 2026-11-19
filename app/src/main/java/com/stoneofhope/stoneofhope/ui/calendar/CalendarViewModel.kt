@@ -14,7 +14,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +49,7 @@ class CalendarViewModel @Inject constructor(
     val marks: StateFlow<Map<LocalDate, DayMarks>> =
         combine(_month, _today) { m, t -> m to t }
             .flatMapLatest { (m, t) -> repository.observeMonth(m, t, zone) }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** The selected day's Today activity, narrowed by the type menu (iOS `TodayActivityView(forDate:typeFilter:)`). */
@@ -54,6 +57,7 @@ class CalendarViewModel @Inject constructor(
         combine(_selected, _today) { d, t -> d to t }
             .flatMapLatest { (d, t) -> repository.observeActivity(d, zone, isToday = d == t) }
             .combine(_filter) { a, f -> a.filtered(f) }
+            .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayActivity.Empty)
 
     val canGoToNextMonth: Boolean get() = _month.value < YearMonth.from(_today.value)

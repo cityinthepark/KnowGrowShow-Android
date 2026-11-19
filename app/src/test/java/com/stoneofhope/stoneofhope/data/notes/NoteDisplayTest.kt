@@ -31,6 +31,23 @@ class NoteDisplayTest {
         assertTrue(NoteBadges.badge(anchor.copy(sermonId = "s"), hasLinkedSermon = true).sermonMark)
     }
 
+    /** iOS 78ec8d3: a note linked to a live sermon, or to a video, carries the source its label opens (a sermon wins). */
+    @Test fun aLinkedSermonOrVideoIsTheSourceTheLabelOpens() {
+        val inSermon = note(NoteType.Note) { copy(sermonId = "s1") }
+        assertEquals(LinkedSource("s1", null, t), NoteBadges.badge(inSermon, hasLinkedSermon = true).source)
+        assertTrue("a plain sermon chip is itself the button", NoteBadges.badge(inSermon, hasLinkedSermon = true).chipIsSource)
+
+        val onVerse = anchor.copy(sermonId = "s1", youtubeID = "vid")
+        val verseBadge = NoteBadges.badge(onVerse, hasLinkedSermon = true)
+        assertEquals("sermon wins over video", LinkedSource("s1", null, t), verseBadge.source)
+        assertFalse("a verse chip gets a small icon beside it instead", verseBadge.chipIsSource)
+
+        val inVideo = note(NoteType.Note) { copy(youtubeID = " vid123 ") }
+        assertEquals(LinkedSource(null, "vid123", t), NoteBadges.badge(inVideo, hasLinkedSermon = false).source)
+        assertEquals("a deleted sermon with no video: no source", null, NoteBadges.badge(inSermon, hasLinkedSermon = false).source)
+        assertEquals(null, NoteBadges.badge(note(NoteType.Note), hasLinkedSermon = false).source)
+    }
+
     @Test fun cuvAnchorUsesTraditionalNamesLikeIos() {
         assertEquals("約翰福音 3:16-17", anchor.copy(versionAbbr = "CUV").bibleVerseRef)
     }
@@ -54,8 +71,8 @@ class NoteDisplayTest {
         val prayer = note(NoteType.Prayer) { copy(bookOrd = 19, chapterOrd = 23, verseStart = 1, verseEnd = 1, refKey = "VS:19:23:1-1", versionAbbr = "KJV") }
         assertEquals(NoteBadge("🌿", NoteBadgeTitle.Label(NoteLabel.Prayers), NoteTint.Prayer), NoteBadges.badge(prayer, false))
         assertEquals(NoteBadge("📝", NoteBadgeTitle.Label(NoteLabel.QuickNote), NoteTint.Notes), NoteBadges.badge(note(NoteType.Note), false))
-        assertEquals(NoteBadge("📖", NoteBadgeTitle.Label(NoteLabel.SermonNote), NoteTint.Sermon), NoteBadges.badge(note(NoteType.Note) { copy(sermonId = "s") }, true))
-        assertEquals(NoteBadge("▶️", NoteBadgeTitle.Label(NoteLabel.YouTubeVideo), NoteTint.Video), NoteBadges.badge(note(NoteType.Note) { copy(youtubeID = "v") }, false))
+        assertEquals(NoteBadge("📖", NoteBadgeTitle.Label(NoteLabel.SermonNote), NoteTint.Sermon, source = LinkedSource("s", null, t)), NoteBadges.badge(note(NoteType.Note) { copy(sermonId = "s") }, true))
+        assertEquals(NoteBadge("▶️", NoteBadgeTitle.Label(NoteLabel.YouTubeVideo), NoteTint.Video, source = LinkedSource(null, "v", t)), NoteBadges.badge(note(NoteType.Note) { copy(youtubeID = "v") }, false))
         assertEquals(NoteBadgeTitle.Label(NoteLabel.StudyNote), NoteBadges.badge(note(NoteType.StudyNote), false).title)
     }
 
