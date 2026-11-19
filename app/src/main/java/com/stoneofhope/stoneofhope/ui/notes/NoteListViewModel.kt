@@ -21,6 +21,7 @@ import com.stoneofhope.stoneofhope.data.notes.NoteRelations
 import com.stoneofhope.stoneofhope.data.notes.ResolvedVerse
 import com.stoneofhope.stoneofhope.data.notes.ThreadItem
 import com.stoneofhope.stoneofhope.data.notes.VerseDisplay
+import com.stoneofhope.stoneofhope.data.notes.VerseVersionBlock
 import com.stoneofhope.stoneofhope.data.notes.VerseMark
 import com.stoneofhope.stoneofhope.data.notes.VerseMarks
 import com.stoneofhope.stoneofhope.data.notes.anchoredVerseRef
@@ -223,12 +224,12 @@ class NoteListViewModel @Inject constructor(
         NoteListState(f, tg, src.tagsByCreation.map { it.name }, src.tagsByCreation, sections, total, loaded = true, swipeIds = swipeIds)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteListState(filter.value, null))
 
-    private val _expanded = MutableStateFlow<Set<String>>(emptySet())
-    private val _prayerVerses = MutableStateFlow<Map<String, ResolvedVerse?>>(emptyMap())
+    private val _collapsed = MutableStateFlow<Set<String>>(emptySet())
+    private val _prayerVerses = MutableStateFlow<Map<String, List<VerseVersionBlock>>>(emptyMap())
 
-    /** Prayers whose verse is unfolded inside the card (design L2); kept while this page lives. */
-    val expanded: StateFlow<Set<String>> = _expanded.asStateFlow()
-    val prayerVerses: StateFlow<Map<String, ResolvedVerse?>> = _prayerVerses.asStateFlow()
+    /** Prayers whose verse the user folded away; a prayer's verse is open inside its card by default (design L2). Kept while this page lives. */
+    val collapsed: StateFlow<Set<String>> = _collapsed.asStateFlow()
+    val prayerVerses: StateFlow<Map<String, List<VerseVersionBlock>>> = _prayerVerses.asStateFlow()
 
     fun setFilter(value: NoteFilter) { filter.value = value }
 
@@ -256,21 +257,23 @@ class NoteListViewModel @Inject constructor(
         viewModelScope.launch { notes.savePrayerNote(content, tagName, bibleRefText) }
     }
 
-    /** Unfold / fold a prayer's verse (iOS `PrayerVerseRevealButton`, shown in place here). */
+    /** Fold / unfold a prayer's verse (iOS `PrayerVerseRevealButton`, shown in place here). */
     fun togglePrayerVerse(note: NoteEntity) {
-        if (note.id in _expanded.value) {
-            _expanded.update { it - note.id }
-            return
-        }
-        _expanded.update { it + note.id }
-        if (note.id !in _prayerVerses.value) {
-            viewModelScope.launch {
-                notes.ensureUserVerses(note.id)
-                val ids = VerseDisplay.userVerseIds(note)
-                val verses = ids.mapNotNull { db.userVerseDao().getById(it) }.associateBy { it.id }
-                val resolved = VerseDisplay.resolve(note, verses, VerseMarks.byVerseId(db.indexedTextDao().activeForVerses(ids)))
-                _prayerVerses.update { it + (note.id to resolved) }
-            }
+        _collapsed.update { if (note.id in it) it - note.id else it + note.id }
+    }
+
+    /** Fetches and resolves a prayer's verse text once, as its card comes into view (the verse is shown open). */
+    fun loadPrayerVerse(note: NoteEntity) {
+        if (note.id in _prayerVerses.value) return
+        viewModelScope.launch {
+            notes.ensureUserVerses(note.id)
+            // Only the version the prayer was saved with: a later change of the selected versions must not
+            // rewrite what an old prayer shows (its anchor-style "every selected version" is for anchors).
+            val ids = VerseDisplay.userVerseIds(note)
+            val verses = ids.mapNotNull { db.userVerseDao().getById(it) }.associateBy { it.id }
+            val resolved = VerseDisplay.resolve(note, verses, VerseMarks.byVerseId(db.indexedTextDao().activeForVerses(ids)))
+            val blocks = listOfNotNull(resolved?.let { VerseVersionBlock(it.versionAbbr, it) })
+            _prayerVerses.update { it + (note.id to blocks) }
         }
     }
 

@@ -144,7 +144,6 @@
     <string name="thread_pinned">已置頂</string>
     <string name="thread_pinned_range">已置頂 · %1$s</string>
     <string name="no_comments">暫無評論。</string>
-    <string name="verse_unavailable">暫時無法取得經文內容</string>
     <string name="tags_title">選擇標籤</string>
     <string name="tag_new_placeholder">新增標籤…</string>
     <string name="tag_add_button">新增</string>
@@ -485,6 +484,7 @@
     <string name="versions_footer">本應用不主張對任何聖經譯本的版權。版權歸各出版方及許可方所有。\n\nNIV® 與 NKJV® 經文透過 API.Bible 在非商業許可下提供，可在裝置上快取供個人使用，並會定期更新。\n\n完整聲明請點擊上方各譯本查看。</string>
     <string name="version_built_in">已內建</string>
     <string name="version_not_yet">經文需連線載入 · 暫不可用</string>
+    <string name="version_online">經文連線載入</string>
     <string name="language_english">英文</string>
     <string name="language_chinese_simplified">中文（簡體）</string>
     <string name="language_chinese_traditional">中文（繁體）</string>

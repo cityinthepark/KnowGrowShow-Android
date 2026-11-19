@@ -28,6 +28,10 @@ if (keystorePropertiesFile.exists()) {
 val devProperties = Properties().apply {
     rootProject.file("dev.properties").takeIf { it.exists() }?.let { f -> FileInputStream(f).use(::load) }
 }
+// Local secrets (gitignored; see secrets.properties.example): the API.Bible key for NIV / NKJV, in every build type.
+val secretProperties = Properties().apply {
+    rootProject.file("secrets.properties").takeIf { it.exists() }?.let { f -> FileInputStream(f).use(::load) }
+}
 fun devString(key: String, default: String = "") =
     "\"" + (devProperties.getProperty(key) ?: default).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
@@ -46,6 +50,11 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        buildConfigField(
+            "String", "API_BIBLE_KEY",
+            "\"" + (secretProperties.getProperty("api.bible.key") ?: "").trim().replace("\\", "\\\\").replace("\"", "\\\"") + "\"",
+        )
 
         // Release values: never the emulator, never demo credentials.
         buildConfigField("boolean", "FIREBASE_USE_EMULATORS", "false")

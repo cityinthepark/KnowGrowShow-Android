@@ -307,7 +307,7 @@ fun ContainerPage(
                         VerseAnchorCard(card, sectionDay, onOpen = { onOpenNote(card.note.id) }, onMenu = { noteActions.open(card.note.id) })
                     } else {
                         NoteListCard(
-                            card = card, sectionDay = sectionDay, maxLines = 6, verseExpanded = false, verse = null,
+                            card = card, sectionDay = sectionDay, maxLines = 6, verseExpanded = false, verseBlocks = emptyList(),
                             onOpen = { onOpenNote(card.note.id) }, onMenu = { noteActions.open(card.note.id) },
                             onToggleVerse = { onOpenNote(card.note.id) },
                         )

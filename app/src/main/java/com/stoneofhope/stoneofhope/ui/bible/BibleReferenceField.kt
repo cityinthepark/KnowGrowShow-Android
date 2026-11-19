@@ -56,6 +56,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.stoneofhope.stoneofhope.R
 import com.stoneofhope.stoneofhope.data.bible.BibleBook
@@ -113,6 +115,9 @@ fun BibleReferenceField(
     var selectedOrd by rememberSaveable { mutableStateOf<Int?>(null) }
     var focusAfterPick by remember { mutableIntStateOf(0) }
     val focusRequester = remember { FocusRequester() }
+    // The field keeps its own cursor: a text set from outside (the book picker) puts it at the end, after the book name.
+    var fieldValue by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (fieldValue.text != value) fieldValue = TextFieldValue(value, TextRange(value.length))
 
     LaunchedEffect(value) {
         typingPaused = false
@@ -148,8 +153,11 @@ fun BibleReferenceField(
                 }
             }
             OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
+                value = fieldValue,
+                onValueChange = {
+                    fieldValue = it
+                    if (it.text != value) onValueChange(it.text)
+                },
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.bible_ref_placeholder)) },
                 keyboardOptions = KeyboardOptions(

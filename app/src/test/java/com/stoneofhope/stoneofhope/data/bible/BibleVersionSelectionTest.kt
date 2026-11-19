@@ -12,8 +12,11 @@ class BibleVersionSelectionTest {
         assertEquals(VersionToggle.Changed(listOf("KJV", "CUV")), BibleVersionSelection.toggle(listOf("KJV"), "CUV", en))
 
     @Test fun apiOnlyVersionsCannotBeChosenYet() {
-        assertEquals(VersionToggle.Unavailable, BibleVersionSelection.toggle(listOf("KJV"), "NIV", en))
-        assertEquals(VersionToggle.Unavailable, BibleVersionSelection.toggle(listOf("KJV"), "nkjv", en))
+        assertEquals(VersionToggle.Unavailable, BibleVersionSelection.toggle(listOf("KJV"), "NIV", en, apiBibleKey = ""))
+        assertEquals(VersionToggle.Unavailable, BibleVersionSelection.toggle(listOf("KJV"), "nkjv", en, apiBibleKey = ""))
+        // With an API.Bible key in the build they can be chosen.
+        assertEquals(VersionToggle.Changed(listOf("KJV", "NIV")), BibleVersionSelection.toggle(listOf("KJV"), "NIV", en, apiBibleKey = "key"))
+        assertEquals(VersionToggle.Changed(listOf("CUV", "NKJV")), BibleVersionSelection.toggle(listOf("CUV"), "nkjv", en, apiBibleKey = "key"))
     }
 
     @Test fun deselectingKeepsTheOtherAsPrimary() {

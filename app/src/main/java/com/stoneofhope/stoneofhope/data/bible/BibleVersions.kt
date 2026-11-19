@@ -1,5 +1,7 @@
 package com.stoneofhope.stoneofhope.data.bible
 
+import com.stoneofhope.stoneofhope.BuildConfig
+
 /** iOS `BibleVersion` (only the fields Android uses). */
 data class BibleVersion(
     val name: String,
@@ -24,8 +26,15 @@ object BibleVersions {
     /** Versions whose text ships inside the app (iOS bundles `KJV.json` and `CUV.xml`). */
     val bundled: List<String> = listOf("KJV", "CUV")
 
-    /** Versions whose text the app can read now: the bundled ones. */
-    fun isSelectable(abbr: String): Boolean = bundled.any { it.equals(abbr, ignoreCase = true) }
+    /**
+     * Versions whose text the app can read now: the bundled ones, and NIV / NKJV when the build carries an
+     * API.Bible key ([apiBibleKey]; `secrets.properties`). They are fetched, so they also need a connection.
+     */
+    fun isSelectable(abbr: String, apiBibleKey: String = BuildConfig.API_BIBLE_KEY): Boolean =
+        bundled.any { it.equals(abbr, ignoreCase = true) } ||
+            (apiBibleKey.isNotBlank() && onDemand.any { it.equals(abbr, ignoreCase = true) })
+
+    private val onDemand: List<String> = listOf("NIV", "NKJV")
 
     private val displayToStorage = mapOf("KJV" to "KJV", "和合本" to "CUV", "NIV" to "NIV", "NKJV" to "NKJV")
     private val storageToDisplay = mapOf("KJV" to "KJV", "CUV" to "和合本", "NIV" to "NIV", "NKJV" to "NKJV")

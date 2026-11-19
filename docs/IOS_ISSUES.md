@@ -209,6 +209,8 @@ K1 补充：笔记推送也省略空字段。目前笔记里会被清空的只�
 | O5 ✅ | `NoteDetailsView.swift:846`（`NoteActionPresentations`） | `Button("Delete", role: .destructive)` 没有 `.localized`（同文件 672 行有） | 中文界面这个确认按钮显示英文 Delete | 用三语文案 | 不用；iOS 已按此修复（2026-11-09，iOS 提交 `41f45f8`） |
 | O6 ✅ | `zh-Hant.lproj/Localizable.strings` | `"Image" = "图片"`、`"Answered Prayers" = "已應允祷告"` 夹着简体字（与 E6 同类） | 繁体界面混简体 | 安卓用 圖片 / 已應允禱告 | 不用；iOS 已按此修复（2026-11-09，iOS 提交 `48bea6e`） |
 | O7 ✅ | `NotePinLogBuilder.shouldConnect` | 笔记有过任何置顶段时，只有同一段里的相邻日子才连线，两个相邻的评论日（都不在置顶段里）不连 | 置顶过的笔记，时间线断成好几截，看着像漏画 | 相邻就连；中间是隐藏的置顶日也连；隔着月份行不连 | 你确认是否有意。若 iOS 改成「相邻就连」，两边就一致；iOS 已按此修复（2026-11-10，iOS 提交 `9e2ac5f`） |
+| P1 ✅ | `NotesManager.chaptersWithNotes(on:)`（`37cf4bf`） | Today / 日历的"读过的章节"卡片把当天写过的**任何**带经文的笔记所在章节都算已读，包括只是引用经文的祷告和普通笔记；但 Reading Log 里没有记录 | 给祷告加经文后，卡片显示今天读了这一章，Reading Log 却是空的，两处不一致 | 安卓只计入经文笔记（BibleVerse）和章笔记，祷告和普通笔记引用经文不算读过 |
+| P2 | `NoteListCell` 祷告的经文展开 | 祷告只记一个版本（`versionAbbr`），不记保存时选了哪些版本；经文笔记（锚点）则显示**当前**选中的所有版本，改设置后旧记录跟着变 | 设置里换了版本，旧记录显示的版本也变 | 安卓祷告只显示自己保存的那个版本；要显示保存时的多个版本，得新增字段，会改同步格式（见会话讨论） |
 
 ---
 
@@ -218,4 +220,4 @@ K1 补充：笔记推送也省略空字段。目前笔记里会被清空的只�
 - 本地数据库是 Room（不是 Realm），时间按微秒存储，关联按 id 存储。
 - 拉取强制读服务器（`Source.SERVER`），因为安卓的 Firestore 只用内存缓存。
 - 内置经文：iOS 首启按系统语言只导入一个译本（解析 `KJV.json` 或 `CUV.xml` 进 Realm）；安卓两个译本都在**构建时**生成只读数据库随 App 安装，首启不解析。所选译本的默认值与 iOS 首启后的结果相同（中文系统 和合本，其他 KJV）。
-- NIV / NKJV（API.Bible）暂未接入，只留接口；选了这两个译本时与 iOS 离线时一样：锚点照存，不建 `userVerses`。
+- NIV / NKJV（API.Bible）：2026-11-18 已接入。密钥放 gitignored 的 `secrets.properties`（`api.bible.key`，对应 iOS 的 `Config/Secrets.local.xcconfig`），编进 `BuildConfig.API_BIBLE_KEY`；整章请求、内存缓存 30 天（iOS 存本地缓存），失败（无密钥、离线）时与 iOS 离线一样：锚点照存，不建 `userVerses`。密钥打进 APK，和 iOS 一样可被取出。

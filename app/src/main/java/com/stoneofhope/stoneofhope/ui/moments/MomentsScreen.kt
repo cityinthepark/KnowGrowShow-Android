@@ -3,7 +3,6 @@ package com.stoneofhope.stoneofhope.ui.moments
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -69,6 +67,7 @@ import com.stoneofhope.stoneofhope.ui.notes.rememberOpenSource
 import com.stoneofhope.stoneofhope.data.notes.NoteSwipeSequence
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.notes.MomentLine
+import com.stoneofhope.stoneofhope.data.tag.PresetTag
 import com.stoneofhope.stoneofhope.data.notes.MomentsRange
 import com.stoneofhope.stoneofhope.data.notes.NoteBadges
 import com.stoneofhope.stoneofhope.data.notes.NoteFilter
@@ -153,31 +152,31 @@ fun MomentsScreen(onOpenNote: (noteId: String) -> Unit, viewModel: MomentsViewMo
     }
 }
 
-/** "Moments", the type chips (as in the note list), then the tag and date menus. */
+/** "Moments" with the tag and date menus at its right, then the type chips (as in the note list). */
 @Composable
 private fun Header(state: MomentsState, onFilter: (NoteFilter) -> Unit, onTag: (String?) -> Unit, onRange: () -> Unit) {
     val c = AppTheme.colors
     Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp)) {
-        Text(
-            stringResource(R.string.tab_moments),
-            style = textStyle(22, 1.2f, FontWeight.Bold),
-            color = c.neutral100,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
+        // The title on the left, the tag and date menus beside it, right-aligned (iOS: menus beside the title).
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.tab_moments),
+                style = textStyle(22, 1.2f, FontWeight.Bold),
+                color = c.neutral100,
+            )
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TagMenu(state.tag, state.tagNames, onTag)
+                MenuPill(
+                    label = rangeLabel(state.range),
+                    leading = { Icon(Icons.Outlined.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp)) },
+                    onClick = onRange,
+                    tag = "momentsRange",
+                )
+            }
+        }
         // The same type chips as the note list.
         Box(Modifier.padding(top = 6.dp)) { com.stoneofhope.stoneofhope.ui.notes.TypeChipsRow(state.filter, onFilter) }
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TagMenu(state.tag, state.tagNames, onTag)
-            MenuPill(
-                label = rangeLabel(state.range),
-                leading = { Icon(Icons.Outlined.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp)) },
-                onClick = onRange,
-                tag = "momentsRange",
-            )
-        }
     }
 }
 
@@ -186,7 +185,7 @@ private fun TagMenu(tag: String?, tagNames: List<String>, onTag: (String?) -> Un
     var open by remember { mutableStateOf(false) }
     Box {
         MenuPill(
-            label = tag ?: stringResource(R.string.filter_all),
+            label = tag?.let(PresetTag::label) ?: stringResource(R.string.filter_all),
             leading = { Icon(Icons.Outlined.Sell, null, tint = AppTheme.colors.neutral90, modifier = Modifier.size(16.dp)) },
             onClick = { open = true },
             tag = "momentsTag",
@@ -195,7 +194,7 @@ private fun TagMenu(tag: String?, tagNames: List<String>, onTag: (String?) -> Un
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.filter_all)) }, leadingIcon = { CheckSlot(tag == null) }, onClick = { onTag(null); open = false })
             tagNames.forEach { name ->
-                DropdownMenuItem(text = { Text(name) }, leadingIcon = { CheckSlot(name == tag) }, onClick = { onTag(name); open = false })
+                DropdownMenuItem(text = { Text(PresetTag.label(name)) }, leadingIcon = { CheckSlot(name == tag) }, onClick = { onTag(name); open = false })
             }
         }
     }

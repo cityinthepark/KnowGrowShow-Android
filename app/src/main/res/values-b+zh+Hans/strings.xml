@@ -144,7 +144,6 @@
     <string name="thread_pinned">已置顶</string>
     <string name="thread_pinned_range">已置顶 · %1$s</string>
     <string name="no_comments">暂无评论。</string>
-    <string name="verse_unavailable">暂时无法获取经文内容</string>
     <string name="tags_title">选择标签</string>
     <string name="tag_new_placeholder">添加新标签…</string>
     <string name="tag_add_button">添加</string>
@@ -485,6 +484,7 @@
     <string name="versions_footer">本应用不主张对任何圣经译本的版权。版权归各出版方及许可方所有。\n\nNIV® 与 NKJV® 经文通过 API.Bible 在非商业许可下提供，可在设备上缓存供个人使用，并会定期更新。\n\n完整声明请点击上方各译本查看。</string>
     <string name="version_built_in">已内置</string>
     <string name="version_not_yet">经文需联网加载 · 暂不可用</string>
+    <string name="version_online">经文联网加载</string>
     <string name="language_english">英文</string>
     <string name="language_chinese_simplified">中文（简体）</string>
     <string name="language_chinese_traditional">中文（繁体）</string>

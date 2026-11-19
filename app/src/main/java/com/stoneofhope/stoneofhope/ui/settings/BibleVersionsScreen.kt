@@ -48,8 +48,8 @@ import com.stoneofhope.stoneofhope.ui.theme.AppTheme
 
 /**
  * iOS `AvailableVersionsView`: versions grouped by language, a check circle to choose up to two (the
- * first is primary). Android's two bundled texts are always "built in"; NIV / NKJV are listed but can't
- * be chosen until API.Bible is wired.
+ * first is primary). Android's two bundled texts are always "built in"; NIV / NKJV can be chosen when the
+ * build has an API.Bible key (their text is fetched).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,7 +81,7 @@ fun BibleVersionsScreen(onBack: () -> Unit, onOpenCopyright: (String) -> Unit, v
                                     Text(version.displayName, style = textStyle(17, weight = FontWeight.SemiBold), color = c.neutral100)
                                     Text(version.name, style = textStyle(14), color = c.neutral50)
                                     Text(
-                                        stringResource(if (usable) R.string.version_built_in else R.string.version_not_yet),
+                                        stringResource(if (!usable) R.string.version_not_yet else if (version.isDownloadable) R.string.version_built_in else R.string.version_online),
                                         style = textStyle(12), color = if (usable) MaterialTheme.colorScheme.primary else c.neutral50,
                                     )
                                 }

@@ -30,5 +30,6 @@ object BibleTextModule {
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class OnDemandVerseModule {
-    @Binds abstract fun onDemandVerseSource(impl: UnavailableOnDemandVerseSource): OnDemandVerseSource
+    @Binds abstract fun onDemandVerseSource(impl: ApiBibleVerseSource): OnDemandVerseSource
+    @Binds abstract fun apiBibleClient(impl: HttpApiBibleClient): ApiBibleClient
 }

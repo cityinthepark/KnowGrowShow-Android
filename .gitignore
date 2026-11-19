@@ -21,3 +21,5 @@ keystore.properties
 *.keystore
 !debug.keystore
 dev.properties
+
+secrets.properties

@@ -212,19 +212,20 @@ class TodayActivityTest {
     }
 
     @Test
-    fun aChapterWithANoteTodayCountsAsRead() = runTest {
+    fun aChapterNoteOrVerseNoteTodayCountsAsReadButAPrayerOrNoteReferringToAVerseDoesNot() = runTest {
         db.noteDao().upsertAll(
             listOf(
-                note(NoteType.Note) { copy(bookOrd = 43, chapterOrd = 3, verseStart = 16) },
-                note(NoteType.Prayer) { copy(bookOrd = 43, chapterOrd = 3) },        // same chapter: one row
-                note(NoteType.Note) { copy(bookOrd = 45, chapterOrd = 8) },
-                note(NoteType.Note) { copy(bookOrd = 19, chapterOrd = 0) },          // no chapter: not a chapter
-                note(NoteType.Note, yesterday) { copy(bookOrd = 1, chapterOrd = 1) }, // another day
+                note(NoteType.BibleVerse) { copy(content = "", bookOrd = 43, chapterOrd = 3, verseStart = 16, verseEnd = 16, versionAbbr = "KJV") },
+                note(NoteType.Prayer) { copy(bookOrd = 43, chapterOrd = 3) },                  // refers to the chapter: not read
+                note(NoteType.Note) { copy(bookOrd = 45, chapterOrd = 8, verseStart = 1) },    // same: not read
+                note(NoteType.Prayer) { copy(bookOrd = 19, chapterOrd = 23) },                 // a prayer on a psalm: not read
+                note(NoteType.Note) { copy(bookOrd = 20, chapterOrd = 1) },                    // a chapter note: read
+                note(NoteType.Note, yesterday) { copy(bookOrd = 1, chapterOrd = 1) },          // another day
             )
         )
         db.chapterLogDao().upsert(com.stoneofhope.stoneofhope.data.local.entity.ChapterLogEntity(id = id(), bookOrd = 45, chapter = 8, readOn = inDay))
         val rows = activity().chaptersRead
-        assertEquals(listOf(43 to 3, 45 to 8), rows.map { it.bookOrd to it.chapter })
-        assertEquals("only the marked one can be unread", listOf(false, true), rows.map { it.isLogged })
+        assertEquals(listOf(20 to 1, 43 to 3, 45 to 8), rows.map { it.bookOrd to it.chapter })
+        assertEquals("only the marked one can be unread", listOf(false, false, true), rows.map { it.isLogged })
     }
 }

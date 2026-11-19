@@ -9,18 +9,15 @@ import javax.inject.Singleton
 
 /**
  * Verse text for translations that are not on the device (NIV, NKJV via API.Bible on iOS:
- * `FetchedVerseCacheManager.ensureChapterCached`). Interface only for now — see
- * [UnavailableOnDemandVerseSource].
+ * `FetchedVerseCacheManager.ensureChapterCached`): [ApiBibleVerseSource] in the app,
+ * [UnavailableOnDemandVerseSource] (no text) in tests.
  */
 interface OnDemandVerseSource {
     /** Plain per-verse text keyed by verse number; missing verses are simply absent. */
     suspend fun verses(versionAbbr: String, bookOrd: Int, chapterOrd: Int, verseRange: IntRange): Map<Int, String>
 }
 
-/**
- * Android does not fetch licensed translations yet, so they resolve to no text. Callers then behave
- * like iOS offline: the verse anchor is still saved, just without `userVerses` rows.
- */
+/** No on-demand text: callers then behave like iOS offline (the verse anchor is saved without `userVerses` rows). */
 class UnavailableOnDemandVerseSource @Inject constructor() : OnDemandVerseSource {
     override suspend fun verses(versionAbbr: String, bookOrd: Int, chapterOrd: Int, verseRange: IntRange) = emptyMap<Int, String>()
 }

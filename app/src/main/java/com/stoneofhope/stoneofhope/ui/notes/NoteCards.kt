@@ -47,7 +47,9 @@ import com.stoneofhope.stoneofhope.data.notes.LinkedSource
 import com.stoneofhope.stoneofhope.data.local.entity.NoteEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.notes.MarkedVerse
+import com.stoneofhope.stoneofhope.data.bible.BibleVersions
 import com.stoneofhope.stoneofhope.data.notes.NoteBadges
+import com.stoneofhope.stoneofhope.data.notes.VerseVersionBlock
 import com.stoneofhope.stoneofhope.data.notes.ResolvedVerse
 import com.stoneofhope.stoneofhope.data.notes.ThreadItem
 import com.stoneofhope.stoneofhope.ui.theme.AppColors
@@ -113,7 +115,7 @@ fun NoteListCard(
     sectionDay: LocalDate?,
     maxLines: Int,
     verseExpanded: Boolean,
-    verse: ResolvedVerse?,
+    verseBlocks: List<VerseVersionBlock>,
     onOpen: () -> Unit,
     onMenu: () -> Unit,
     onToggleVerse: () -> Unit,
@@ -135,15 +137,19 @@ fun NoteListCard(
                 if (!crowded) StatusIcons(note)
                 Text(cardTime(note.createdAt, sectionDay), style = textStyle(12), color = c.neutral90, maxLines = 1)
             }
-            if (verseExpanded) {
+            // No text (a chapter-level reference, or not fetched yet): no box, rather than "verse unavailable".
+            if (verseExpanded && verseBlocks.any { it.resolved.combinedContent.isNotBlank() }) {
                 Surface(shape = RoundedCornerShape(14.dp), color = c.noteTypeBibleVerse.copy(alpha = 0.08f), modifier = Modifier.padding(top = 8.dp, end = 10.dp).fillMaxWidth()) {
-                    val text = verse?.let { numberedVerses(it, c.scriptureInk.copy(alpha = 0.7f)) }
-                    MarkedText(
-                        text ?: AnnotatedString(stringResource(R.string.verse_unavailable)),
-                        style = textStyle(15, 1.6f, serif = true),
-                        color = if (text != null && text.isNotBlank()) c.neutral100 else c.neutral90,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).testTag("prayerVerseText"),
-                    )
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).testTag("prayerVerseText"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // One block per version, labelled when there are several.
+                        verseBlocks.forEach { block ->
+                            val text = numberedVerses(block.resolved, c.scriptureInk.copy(alpha = 0.7f))
+                            if (verseBlocks.size > 1) {
+                                Text(BibleVersions.toDisplay(block.versionAbbr), style = textStyle(12, weight = FontWeight.SemiBold), color = c.scriptureInk)
+                            }
+                            MarkedText(text, style = textStyle(15, 1.6f, serif = true), color = if (text.isNotBlank()) c.neutral100 else c.neutral90)
+                        }
+                    }
                 }
             }
             if (note.noteType == NoteType.Image) NoteImage(note, maxHeight = 180.dp, modifier = Modifier.padding(top = 8.dp, end = 10.dp))

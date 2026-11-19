@@ -86,7 +86,7 @@ fun NoteListScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit, onOpenVersi
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Note details can swipe along this list (iOS `swipeSequenceIDs`).
     val openNote = { id: String -> NoteSwipeSequence.offer(state.swipeIds); onOpenNote(id) }
-    val expanded by viewModel.expanded.collectAsStateWithLifecycle()
+    val collapsed by viewModel.collapsed.collectAsStateWithLifecycle()
     val prayerVerses by viewModel.prayerVerses.collectAsStateWithLifecycle()
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
     val actions = rememberNoteActionsState()
@@ -124,6 +124,8 @@ fun NoteListScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit, onOpenVersi
                                 is NoteRowUi.Single -> {
                                     val card = row.card
                                     VerseBackfillEffect(card, isOnline, viewModel::backfillVerse)
+                                    // A prayer with a verse shows it open; the pill folds it.
+                                    if (card.prayerRef != null) LaunchedEffect(card.note.id) { viewModel.loadPrayerVerse(card.note) }
                                     if (card.isAnchor) {
                                         VerseAnchorCard(card, day, onOpen = { openNote(card.note.id) }, onMenu = { actions.open(card.note.id) })
                                     } else {
@@ -131,8 +133,8 @@ fun NoteListScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit, onOpenVersi
                                             card = card,
                                             sectionDay = day,
                                             maxLines = if (item.section.pinned) 2 else 4,
-                                            verseExpanded = card.note.id in expanded,
-                                            verse = prayerVerses[card.note.id],
+                                            verseExpanded = card.prayerRef != null && card.note.id !in collapsed,
+                                            verseBlocks = prayerVerses[card.note.id].orEmpty(),
                                             onOpen = { openNote(card.note.id) },
                                             onMenu = { actions.open(card.note.id) },
                                             onToggleVerse = { viewModel.togglePrayerVerse(card.note) },
@@ -233,7 +235,7 @@ private fun TagFilterButton(tag: String?, tagNames: List<String>, onTag: (String
                 Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Sell, null, tint = c.blue100, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(tag, style = textStyle(15, weight = FontWeight.SemiBold), color = c.blue100, maxLines = 1)
+                    Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(tag), style = textStyle(15, weight = FontWeight.SemiBold), color = c.blue100, maxLines = 1)
                 }
             }
         }
@@ -245,7 +247,7 @@ private fun TagFilterButton(tag: String?, tagNames: List<String>, onTag: (String
             )
             tagNames.forEach { name ->
                 DropdownMenuItem(
-                    text = { Text(name) },
+                    text = { Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(name)) },
                     leadingIcon = { if (name == tag) Icon(Icons.Filled.Check, null) else Spacer(Modifier.width(24.dp)) },
                     onClick = { onTag(name); open = false },
                 )

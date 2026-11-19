@@ -152,7 +152,6 @@
     <string name="thread_pinned">Pinned</string>
     <string name="thread_pinned_range">Pinned · %1$s</string>
     <string name="no_comments">No comments yet.</string>
-    <string name="verse_unavailable">Verse text unavailable</string>
     <string name="tags_title">Choose Tags</string>
     <string name="tag_new_placeholder">Add new tag…</string>
     <string name="tag_add_button">Add</string>
@@ -506,6 +505,7 @@
     <string name="versions_footer">Stone of Hope does not claim ownership of any Bible translation. Copyright belongs to the respective publishers and licensors.\n\nNIV® and NKJV® text is provided through API.Bible under a non-commercial license. Text may be cached on your device for personal use and refreshed periodically.\n\nFor full notices, tap each translation above.</string>
     <string name="version_built_in">Built in</string>
     <string name="version_not_yet">Uses internet for verses · not available yet</string>
+    <string name="version_online">Loads verses online</string>
     <string name="language_english">English</string>
     <string name="language_chinese_simplified">Chinese (Simplified)</string>
     <string name="language_chinese_traditional">Chinese (Traditional)</string>

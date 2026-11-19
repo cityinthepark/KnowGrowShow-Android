@@ -40,11 +40,16 @@ data class TodayActivity(
 
 object TodayActivityBuilder {
 
-    /** iOS `chaptersWithNotes(on:)`: marked read, plus chapters of any Bible-anchored note written that day. */
+    /**
+     * iOS `chaptersWithNotes(on:)`: marked read, plus chapters of the Bible verse notes and chapter notes written
+     * that day. A prayer or quick note that merely refers to a verse doesn't count as reading its chapter (iOS
+     * counts those too, and the Reading Log then disagrees with the card: IOS_ISSUES P1).
+     */
     internal fun chaptersReadOn(logs: List<ChapterLogEntity>, notesThatDay: List<NoteEntity>): List<TodayActivity.ChapterRead> {
         val logged = logs.map { TodayActivity.ChapterRead(it.bookOrd, it.chapter, isLogged = true) }
         val seen = logged.map { it.bookOrd to it.chapter }.toSet()
         val noted = notesThatDay
+            .filter { it.noteType == NoteType.BibleVerse || it.isChapterNote }
             .mapNotNull { n ->
                 val book = n.bookOrd ?: return@mapNotNull null
                 val chapter = n.chapterOrd?.takeIf { it > 0 } ?: return@mapNotNull null
