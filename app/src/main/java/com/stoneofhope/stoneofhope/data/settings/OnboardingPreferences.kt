@@ -44,6 +44,12 @@ class OnboardingPreferences(
         welcomeWantsCrossDeviceRegistration = true
     }
 
+    /** Account deletion returns to the Welcome page, as on a fresh install (iOS `returnToWelcomeScreen`). */
+    fun resetToWelcome() {
+        welcomeWantsCrossDeviceRegistration = false
+        hasCompletedWelcomeOnboarding = false
+    }
+
     /** iOS `FirebaseBootstrap.shouldConfigureOnLaunch`. */
     val shouldConfigureFirebaseOnLaunch: Boolean
         get() = flags.hasLinkedCloudAccount || (hasCompletedWelcomeOnboarding && welcomeWantsCrossDeviceRegistration)

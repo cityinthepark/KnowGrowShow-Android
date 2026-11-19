@@ -93,6 +93,16 @@ RevenueCat 后台 webhook 地址：`https://us-central1-knowgrowshow-d3609.cloud
 9. **Storage**：建一条带图片的笔记，控制台 Storage 里出现 `users/{uid}/noteImages/{noteId}/…`；另一台设备能下载缩略图。
 10. **回退**：任何一步异常，把 `google-services.json` 移走 / 开回模拟器开关即可回到纯本机 + 模拟器的状态，不影响本机数据。
 
+### 3b. Google Play 订阅（购买页已写好，2026-11-19；真购买只能在 Play 上测，模拟器里只能看到"暂时无法订阅"）
+
+1. Play Console：建应用（包名 `com.stoneofhope.stoneofhope`）、上传内部测试包；创建订阅商品 id **`com.stoneofhope.stoneofhope.subscription.monthly`**（一个基础方案；要免费试用就加"首次试用"优惠）；把测试账号加进"许可测试人员"。
+2. 内部测试渠道安装后：登录 → 自动弹订阅页 → 应显示价格（如 "$x / month"）和试用天数；点"订阅" → Google Play 付款弹窗（测试账号不会真扣款）。
+3. 购买成功后 App 会确认（acknowledge）购买，并等 `subscriptions/{uid}` 变成 `active`（最多约 16 秒）。**这一步依赖后端的 Google Play 一路（实时通知 + Developer API，订阅方案 §10，还没做）**：在它做好前，买了也不会变 `active`，页面会停在"等待"然后什么也不发生——这是预期，不是安卓的 bug。
+4. 后端写入时 `store` 必须是 `google_play`，购买带的 `obfuscatedAccountId` 就是 Firebase uid（后端据此找账号）。
+5. 在 Play 里取消订阅后，`willRenew=false`：账号页显示"X 到期（不会续订）"；到期后 `expired` → 同步停止 + 横幅。
+6. 用 iOS 账号买的订阅（`store: app_store`）在安卓上登录：账号页显示"通过 App Store 购买"，没有"订阅"按钮；订阅页写"当前订阅来自 App Store，请在那里管理"。
+7. **删除账号**：账号页 → 删除账号 → 确认框（有"不会取消订阅"那句和打开 Google Play 订阅管理的按钮）→ 用 Google 重新验证 → 云端数据、缩略图、Auth 账号和本机个人数据都清掉，回到欢迎页。当前**不会**删 `private/{uid}/secureKeys/noteKey` 和 `subscriptions/{uid}`（客户端规则不允许），等后端 `deleteAccount` 函数。
+
 ## 4. 本次没验证 / 做不到的
 
 - 没有连过真实 Firebase、没有 Blaze、没有部署函数、没有 FCM、没有 Google 登录（代码都还没有，见 §2）。

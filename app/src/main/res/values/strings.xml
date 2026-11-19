@@ -602,4 +602,47 @@
     <string name="gamma_play">Play</string>
     <string name="gamma_stop">Stop</string>
     <string name="gamma_hint">Plays only while this page is open. Phone speakers cannot reproduce a pure 40 Hz sine well — use headphones, or the pulsed tone.</string>
+
+    <!-- Subscribe page, delete account, Apple email hints (docs/ACCOUNT_SUBSCRIBE_PLAN.md) -->
+    <string name="subscribe_not_now">Not Now</string>
+    <string name="subscribe_benefits">Open your data on the web and sync it across your devices.</string>
+    <string name="subscribe_monthly">%1$s / month</string>
+    <string name="subscribe_trial_days">%1$d-day free trial</string>
+    <string name="subscribe_action">Subscribe</string>
+    <string name="subscribe_restore">Restore Purchases</string>
+    <string name="subscribe_manage">Manage Subscription</string>
+    <string name="subscribe_terms">Payment is charged to your Google Play account. The subscription renews automatically unless canceled before the end of the current period. Manage or cancel it in Google Play.</string>
+    <string name="subscribe_other_store">Your subscription is through %1$s. Manage it there.</string>
+    <string name="subscribe_store_app_store">the App Store</string>
+    <string name="subscribe_pending">Waiting for approval.</string>
+    <string name="subscribe_unavailable">Subscriptions aren\'t available right now.</string>
+    <string name="account_subscription_renews">Renews on %1$s</string>
+    <string name="account_subscription_ends">Ends on %1$s (will not renew)</string>
+    <string name="account_subscription_billing_issue">Payment failed. Update your payment method in Google Play to keep your subscription.</string>
+    <string name="account_subscription_other_store">Purchased through %1$s</string>
+    <string name="account_subscription_trial_hint">Subscribe to sync across your devices and open your data on the web.</string>
+    <string name="account_actions_section">Account actions</string>
+    <string name="account_delete">Delete Account</string>
+    <string name="account_delete_footer">Permanently deletes your account, all of your cloud data, and your notes and other personal data on this device. This cannot be undone.</string>
+    <string name="account_delete_confirm_title">Delete your account?</string>
+    <string name="account_delete_confirm_message">This will permanently delete:\n• your cloud backup\n• your account\n• all notes, tags, prayers, reading records and other personal data on this device\n\nIt cannot be undone, and other devices signed in to this account will lose access.</string>
+    <string name="account_delete_store_note">Deleting your account does NOT cancel your subscription. Cancel it in Google Play yourself, or you will keep being charged.</string>
+    <string name="account_delete_confirm_action">Continue</string>
+    <string name="account_delete_manage_subscription">Open Google Play subscriptions</string>
+    <string name="account_delete_sheet_title">Confirm Deletion</string>
+    <string name="account_delete_warning_title">Permanent deletion</string>
+    <string name="account_delete_warning_body">Your account, cloud data and the personal data on this device will be erased. This cannot be undone.</string>
+    <string name="account_delete_reauth_header">Verify it\'s you to delete</string>
+    <string name="account_delete_reauth_footer">This is not a new sign-in. Completing it verifies your identity and immediately deletes your account and data. You will then return to the Welcome screen.</string>
+    <string name="account_delete_with_google">Verify with Google &amp; delete account</string>
+    <string name="account_delete_in_progress">Deleting… please keep the app open.</string>
+    <string name="account_delete_resume">Resume deleting account</string>
+    <string name="account_delete_resume_footer">A previous attempt to delete your account did not finish. Your data is still protected: nothing more is uploaded until you finish or sign in again.</string>
+    <string name="account_delete_needs_network">An internet connection is needed to delete your account. Nothing was deleted — please connect and try again.</string>
+    <string name="account_delete_incomplete">Some cloud data couldn\'t be deleted yet. Your account has not been removed. Please try again.</string>
+    <string name="account_delete_requires_reauth">Your cloud data was deleted, but for security please sign in again to finish removing the account.</string>
+    <string name="account_delete_failed">The account couldn\'t be deleted: %1$s</string>
+    <string name="account_delete_wrong_account">That is not the account you are signed in with, so nothing was deleted. Please choose the same account you signed in with.</string>
+    <string name="account_email_apple_hint">Apple did not share an email with this app. Your account is still valid; some sign-ins only expose a private relay address on first use.</string>
+    <string name="account_email_apple_relay_hint">This is Apple\'s private relay address. Mail sent to it is forwarded to your real inbox.</string>
 </resources>

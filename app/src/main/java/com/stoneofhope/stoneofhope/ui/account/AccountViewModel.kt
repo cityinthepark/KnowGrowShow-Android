@@ -9,7 +9,10 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.stoneofhope.stoneofhope.BuildConfig
 import com.stoneofhope.stoneofhope.R
+import com.google.firebase.auth.EmailAuthProvider
+import com.stoneofhope.stoneofhope.data.account.AccountDeleter
 import com.stoneofhope.stoneofhope.data.account.AccountService
+import com.stoneofhope.stoneofhope.data.account.DeleteAccountResult
 import com.stoneofhope.stoneofhope.data.account.DeviceRegistry
 import com.stoneofhope.stoneofhope.data.account.GoogleCredentialSource
 import com.stoneofhope.stoneofhope.data.account.SocialSignInException
@@ -17,6 +20,7 @@ import com.stoneofhope.stoneofhope.data.account.RegisteredDevice
 import com.stoneofhope.stoneofhope.data.crypto.CryptoSession
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseBootstrap
 import com.stoneofhope.stoneofhope.data.settings.OnboardingPreferences
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionPurchaseRules
 import com.stoneofhope.stoneofhope.data.subscription.SubscriptionService
 import com.stoneofhope.stoneofhope.data.sync.CloudSync
 import com.stoneofhope.stoneofhope.data.sync.SyncIdentity
@@ -44,9 +48,10 @@ class AccountViewModel @Inject constructor(
     private val cloudSync: CloudSync,
     private val identity: SyncIdentity,
     private val devices: DeviceRegistry,
+    private val deleter: AccountDeleter,
     private val onboarding: OnboardingPreferences,
     private val clock: Clock,
-    subscription: SubscriptionService,
+    private val subscriptionService: SubscriptionService,
     session: CryptoSession,
 ) : ViewModel() {
 
@@ -62,7 +67,7 @@ class AccountViewModel @Inject constructor(
     val isAnonymous: StateFlow<Boolean> = combine(user, _paused) { u, paused -> u == null || paused }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
-    val subscription = subscription.entitlement
+    val subscription = subscriptionService.entitlement
 
     private val _devices = MutableStateFlow<List<RegisteredDevice>>(emptyList())
     val deviceList: StateFlow<List<RegisteredDevice>> = _devices.asStateFlow()
@@ -88,6 +93,62 @@ class AccountViewModel @Inject constructor(
     @get:StringRes var registerErrorRes by mutableStateOf<Int?>(null)
 
     val now: Instant get() = clock.instant()
+
+    /** An earlier account deletion that did not finish (shown on the signed-out page so it can be resumed). */
+    var hasPendingDeletion by mutableStateOf(deleter.hasPendingDeletion)
+        private set
+
+    var isDeleting by mutableStateOf(false)
+        private set
+
+    /** Message for the delete sheet; a string resource (with an optional argument) so it follows the language. */
+    class DeleteMessage(@get:StringRes val res: Int, val arg: String? = null)
+
+    var deleteMessage by mutableStateOf<DeleteMessage?>(null)
+        private set
+
+    fun clearDeleteMessage() { deleteMessage = null }
+
+    val canPurchase: Boolean get() = SubscriptionPurchaseRules.canPurchase(subscriptionService.entitlement.value, clock.instant())
+
+    /** Delete with a fresh Google sign-in (the account picker, on top of [activity]). [onDeleted] runs once everything is gone. */
+    fun deleteWithGoogle(activity: Context, onDeleted: () -> Unit) = runDeletion(onDeleted) { google.credential(activity) }
+
+    /** Debug builds only: the emulator demo account has no Google sign-in, so it verifies with its email + password. */
+    fun deleteWithDemoPassword(onDeleted: () -> Unit) = runDeletion(onDeleted) {
+        EmailAuthProvider.getCredential(user.value?.email ?: demoEmail, demoPassword)
+    }
+
+    private fun runDeletion(onDeleted: () -> Unit, credential: suspend () -> com.google.firebase.auth.AuthCredential) {
+        if (isDeleting) return
+        viewModelScope.launch {
+            isDeleting = true
+            deleteMessage = null
+            try {
+                val result = try {
+                    deleter.deleteAccount(credential())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: SocialSignInException) {
+                    if (e.kind == SocialSignInException.Kind.Cancelled) return@launch
+                    DeleteAccountResult.ReauthFailed(null)
+                }
+                deleteMessage = when (result) {
+                    DeleteAccountResult.Success -> null
+                    DeleteAccountResult.NeedsNetwork -> DeleteMessage(R.string.account_delete_needs_network)
+                    DeleteAccountResult.WrongAccount -> DeleteMessage(R.string.account_delete_wrong_account)
+                    is DeleteAccountResult.ReauthFailed -> result.message?.let { DeleteMessage(R.string.account_delete_failed, it) } ?: DeleteMessage(R.string.account_auth_no_user)
+                    DeleteAccountResult.Incomplete -> DeleteMessage(R.string.account_delete_incomplete)
+                    DeleteAccountResult.RequiresReauth -> DeleteMessage(R.string.account_delete_requires_reauth)
+                    is DeleteAccountResult.DeleteFailed -> DeleteMessage(R.string.account_delete_failed, result.message.orEmpty())
+                }
+                refreshState()
+                if (result == DeleteAccountResult.Success) onDeleted()
+            } finally {
+                isDeleting = false
+            }
+        }
+    }
 
     // Developer section (debug builds only).
     val unlockedUid = session.unlockedUid
@@ -123,6 +184,7 @@ class AccountViewModel @Inject constructor(
         check(bootstrap.configured.value) { "Cloud sync isn't available in this build" }
         account.signInWithEmail(email.trim(), password, createIfMissing = bootstrap.emulator != null)
         refreshState()
+        subscriptionService.requestPurchasePrompt()
     }
 
     /** "Continue with Google" (iOS `signInGoogle`). [activity] hosts Credential Manager's account picker. */
@@ -130,6 +192,7 @@ class AccountViewModel @Inject constructor(
         check(bootstrap.configured.value) { "Cloud sync isn't available in this build" }
         account.linkOrSignIn(google.credential(activity))
         refreshState()
+        subscriptionService.requestPurchasePrompt()
     }
 
     fun reloadDevices() {
@@ -203,6 +266,7 @@ class AccountViewModel @Inject constructor(
     }
 
     private fun refreshState() {
+        hasPendingDeletion = deleter.hasPendingDeletion
         _paused.value = account.isSyncPaused
         _devices.value = if (user.value == null || _paused.value) emptyList() else _devices.value
     }

@@ -2,6 +2,17 @@ package com.stoneofhope.stoneofhope.ui.account
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionEntitlement
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionPurchaseRules
+import com.stoneofhope.stoneofhope.ui.subscription.SubscriptionBannerText
+import com.stoneofhope.stoneofhope.ui.subscription.manageSubscriptionUrl
+import com.stoneofhope.stoneofhope.ui.subscription.openUrl
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -59,15 +70,25 @@ import java.text.DateFormat
 import java.time.Instant
 import java.util.Date
 
-/** iOS `AccountSettingsView`: signed out → register; signed in → sign-in method, email, subscription, linked devices, sign out of this device. */
+/**
+ * iOS `AccountSettingsView`, laid out as Material cards in the iOS order: who is signed in, the subscription,
+ * linked devices, then the account actions (sign out, delete). Signed out → register.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewModel()) {
+fun AccountScreen(
+    onBack: () -> Unit,
+    onOpenSubscribe: () -> Unit,
+    onAccountDeleted: () -> Unit,
+    viewModel: AccountViewModel = hiltViewModel(),
+) {
     val user by viewModel.user.collectAsStateWithLifecycle()
     val isAnonymous by viewModel.isAnonymous.collectAsStateWithLifecycle()
     val subscription by viewModel.subscription.collectAsStateWithLifecycle()
     var showRegistration by rememberSaveable { mutableStateOf(false) }
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var showDeleteSheet by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("accountScreen")) {
         TopAppBar(
@@ -82,48 +103,34 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
         ) {
             if (isAnonymous) {
                 SectionCard { Text(stringResource(R.string.account_local_only), Modifier.padding(16.dp)) }
-                SectionCard {
-                    TextButton(onClick = { showRegistration = true }, modifier = Modifier.fillMaxWidth().testTag("registerButton")) {
-                        Text(stringResource(R.string.account_register))
+                if (viewModel.hasPendingDeletion) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SectionCard {
+                            TextButton(onClick = { showDeleteSheet = true }, modifier = Modifier.fillMaxWidth().testTag("resumeDelete")) {
+                                Text(stringResource(R.string.account_delete_resume), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        Footer(stringResource(R.string.account_delete_resume_footer))
                     }
                 }
-                Footer(stringResource(R.string.account_register_footer))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SectionCard {
+                        TextButton(onClick = { showRegistration = true }, modifier = Modifier.fillMaxWidth().testTag("registerButton")) {
+                            Text(stringResource(R.string.account_register))
+                        }
+                    }
+                    Footer(stringResource(R.string.account_register_footer))
+                }
             } else {
                 val signedIn = user
-                SectionCard {
-                    LabeledRow(stringResource(R.string.account_sign_in_method), signedIn?.let { methodSummary(it) }.orEmpty(), "signInMethod")
-                }
-                SectionCard {
-                    LabeledRow(
-                        stringResource(R.string.account_email),
-                        signedIn?.emails?.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: stringResource(R.string.account_email_none),
-                        "accountEmail",
-                    )
-                }
-                SectionCard {
-                    LabeledRow(
-                        stringResource(R.string.account_subscription),
-                        stringResource(
-                            when {
-                                subscription.subscription?.blocksSync == true -> R.string.account_subscription_expired
-                                subscription.subscription != null -> R.string.account_subscription_active
-                                else -> R.string.account_subscription_none
-                            },
-                        ),
-                        "accountSubscription",
-                    )
-                }
+                ProfileCard(signedIn)
+                SubscriptionCard(subscription, viewModel.now, viewModel.canPurchase, onOpenSubscribe)
                 LinkedDevices(viewModel)
-                SectionCard {
-                    TextButton(
-                        onClick = { confirmSignOut = true },
-                        enabled = !viewModel.isSigningOut,
-                        modifier = Modifier.fillMaxWidth().testTag("signOutCloud"),
-                    ) {
-                        ButtonLabel(stringResource(R.string.account_sign_out_cloud), viewModel.isSigningOut)
-                    }
-                }
-                Footer(stringResource(R.string.account_sign_out_cloud_footer))
+                ActionsCard(
+                    signingOut = viewModel.isSigningOut,
+                    onSignOut = { confirmSignOut = true },
+                    onDelete = { confirmDelete = true },
+                )
             }
             if (BuildConfig.DEBUG) DeveloperSection(viewModel, signedIn = !isAnonymous)
         }
@@ -144,6 +151,31 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
             dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+
+    if (confirmDelete) {
+        val context = LocalContext.current
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.account_delete_confirm_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.account_delete_confirm_message))
+                    Text(stringResource(R.string.account_delete_store_note), fontWeight = FontWeight.SemiBold)
+                    TextButton(onClick = { openUrl(context, manageSubscriptionUrl(context.packageName)) }, modifier = Modifier.testTag("deleteManageSubscription")) {
+                        Text(stringResource(R.string.account_delete_manage_subscription))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; showDeleteSheet = true }, modifier = Modifier.testTag("confirmDeleteContinue")) {
+                    Text(stringResource(R.string.account_delete_confirm_action), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    if (showDeleteSheet) DeleteAccountSheet(viewModel, onDismiss = { showDeleteSheet = false }, onDeleted = { showDeleteSheet = false; onAccountDeleted() })
 }
 
 @Composable
@@ -160,6 +192,169 @@ private fun methodSummary(user: AccountService.SignedInUser): String {
     }.filter { it.isNotEmpty() }
     return if (parts.isEmpty()) stringResource(R.string.account_method_signed_in) else parts.joinToString(" · ")
 }
+
+/** Who is signed in: an initial in a circle, the sign-in method, the email address(es) and, for Apple, the hint about hidden emails. */
+@Composable
+private fun ProfileCard(user: AccountService.SignedInUser?) {
+    SectionCard {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+            val initial = user?.emails?.firstOrNull()?.firstOrNull()?.uppercaseChar()?.toString() ?: "·"
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(48.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(initial, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.account_sign_in_method), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(user?.let { methodSummary(it) }.orEmpty(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("signInMethod"))
+                Spacer(Modifier.size(4.dp))
+                Text(stringResource(R.string.account_email), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SelectionContainer {
+                    Text(
+                        user?.emails?.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: stringResource(R.string.account_email_none),
+                        style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("accountEmail"),
+                    )
+                }
+                val hintRes = user?.let { AccountPresentation.emailHintRes(AccountPresentation.emailHint(it.providerIds, it.emails)) }
+                if (hintRes != null) {
+                    Text(stringResource(hintRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("emailHint"))
+                }
+            }
+        }
+    }
+}
+
+/** The subscription: state chip, when it renews / ends, the expiry notice and the Subscribe / Manage buttons (iOS `subscriptionSection`). */
+@Composable
+private fun SubscriptionCard(entitlement: SubscriptionEntitlement, now: Instant, canPurchase: Boolean, onSubscribe: () -> Unit) {
+    val context = LocalContext.current
+    val status = AccountPresentation.status(entitlement)
+    val other = SubscriptionPurchaseRules.otherStore(entitlement)
+    val notice = SubscriptionBannerText.messageRes(entitlement)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionCard {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.account_subscription), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    val (container, content) = when (status) {
+                        AccountPresentation.Status.Active -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+                        AccountPresentation.Status.Expired -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+                        AccountPresentation.Status.None -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Surface(shape = RoundedCornerShape(50), color = container) {
+                        Text(
+                            stringResource(AccountPresentation.statusRes(status)),
+                            Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag("accountSubscription"),
+                            style = MaterialTheme.typography.labelLarge, color = content,
+                        )
+                    }
+                }
+                when (val detail = AccountPresentation.detail(entitlement)) {
+                    AccountPresentation.Detail.None -> Unit
+                    is AccountPresentation.Detail.Renews -> DetailLine(stringResource(R.string.account_subscription_renews, formatDate(detail.on)))
+                    is AccountPresentation.Detail.Ends -> DetailLine(stringResource(R.string.account_subscription_ends, formatDate(detail.on)))
+                }
+                if (AccountPresentation.billingIssue(entitlement)) {
+                    Text(stringResource(R.string.account_subscription_billing_issue), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                when (other) {
+                    SubscriptionPurchaseRules.OtherStore.AppStore -> DetailLine(stringResource(R.string.account_subscription_other_store, stringResource(R.string.subscribe_store_app_store)))
+                    is SubscriptionPurchaseRules.OtherStore.Unknown -> DetailLine(stringResource(R.string.account_subscription_other_store, other.raw))
+                    null -> Unit
+                }
+                if (canPurchase) {
+                    Button(onClick = onSubscribe, modifier = Modifier.fillMaxWidth().testTag("accountSubscribe")) { Text(stringResource(R.string.subscribe_action)) }
+                }
+                if (status != AccountPresentation.Status.None && other == null) {
+                    OutlinedButton(
+                        onClick = { openUrl(context, manageSubscriptionUrl(context.packageName)) },
+                        modifier = Modifier.fillMaxWidth().testTag("accountManageSubscription"),
+                    ) { Text(stringResource(R.string.subscribe_manage)) }
+                }
+            }
+        }
+        if (notice != null) Footer(stringResource(notice))
+    }
+}
+
+@Composable
+private fun DetailLine(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Sign out of this device (everything stays) and, set apart in red, delete the account. */
+@Composable
+private fun ActionsCard(signingOut: Boolean, onSignOut: () -> Unit, onDelete: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            stringResource(R.string.account_actions_section),
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+        SectionCard {
+            Column {
+                TextButton(onClick = onSignOut, enabled = !signingOut, modifier = Modifier.fillMaxWidth().testTag("signOutCloud")) {
+                    ButtonLabel(stringResource(R.string.account_sign_out_cloud), signingOut)
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                TextButton(onClick = onDelete, enabled = !signingOut, modifier = Modifier.fillMaxWidth().testTag("deleteAccount")) {
+                    Text(stringResource(R.string.account_delete), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        Footer(stringResource(R.string.account_sign_out_cloud_footer))
+        Footer(stringResource(R.string.account_delete_footer))
+    }
+}
+
+/** iOS `DeleteAccountSheet`: lead with what is about to be deleted, then verify with a fresh sign-in. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeleteAccountSheet(viewModel: AccountViewModel, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+    val context = LocalContext.current
+    ModalBottomSheet(onDismissRequest = { if (!viewModel.isDeleting) { viewModel.clearDeleteMessage(); onDismiss() } }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).testTag("deleteSheet"),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(Icons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(36.dp))
+            Text(stringResource(R.string.account_delete_warning_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.account_delete_warning_body), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.account_delete_store_note), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            TextButton(onClick = { openUrl(context, manageSubscriptionUrl(context.packageName)) }) { Text(stringResource(R.string.account_delete_manage_subscription)) }
+            HorizontalDivider()
+            Text(stringResource(R.string.account_delete_reauth_header), style = MaterialTheme.typography.titleSmall)
+            OutlinedButton(
+                onClick = { viewModel.deleteWithGoogle(context, onDeleted) },
+                enabled = !viewModel.isDeleting,
+                modifier = Modifier.fillMaxWidth().testTag("deleteWithGoogle"),
+            ) { Text(stringResource(R.string.account_delete_with_google), color = MaterialTheme.colorScheme.error) }
+            if (BuildConfig.DEBUG) {
+                OutlinedButton(
+                    onClick = { viewModel.deleteWithDemoPassword(onDeleted) },
+                    enabled = !viewModel.isDeleting,
+                    modifier = Modifier.fillMaxWidth().testTag("deleteWithDemo"),
+                ) { Text("Developer demo: verify with email password & delete", color = MaterialTheme.colorScheme.error) }
+            }
+            Text(stringResource(R.string.account_delete_reauth_footer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            if (viewModel.isDeleting) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.account_delete_in_progress), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            viewModel.deleteMessage?.let { message ->
+                Text(
+                    message.arg?.let { stringResource(message.res, it) } ?: stringResource(message.res),
+                    color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("deleteError"), textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+private fun formatDate(at: Instant): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date.from(at))
 
 @Composable
 private fun LinkedDevices(viewModel: AccountViewModel) {
@@ -181,7 +376,7 @@ private fun LinkedDevices(viewModel: AccountViewModel) {
                     devices.isEmpty() -> Text(stringResource(R.string.account_devices_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> devices.forEachIndexed { index, device ->
                         DeviceRow(device, viewModel)
-                        if (index < devices.lastIndex) androidx.compose.material3.HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        if (index < devices.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     }
                 }
             }

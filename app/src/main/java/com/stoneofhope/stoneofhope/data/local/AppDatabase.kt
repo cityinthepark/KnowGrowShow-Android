@@ -10,6 +10,7 @@ import com.stoneofhope.stoneofhope.data.local.dao.FlashCardDao
 import com.stoneofhope.stoneofhope.data.local.dao.IndexedTextDao
 import com.stoneofhope.stoneofhope.data.local.dao.NoteCommentDao
 import com.stoneofhope.stoneofhope.data.local.dao.NoteDao
+import com.stoneofhope.stoneofhope.data.local.dao.PersonalDataDao
 import com.stoneofhope.stoneofhope.data.local.dao.OnlineChurchDao
 import com.stoneofhope.stoneofhope.data.local.dao.PinLogDao
 import com.stoneofhope.stoneofhope.data.local.dao.SermonDao
@@ -71,6 +72,7 @@ import com.stoneofhope.stoneofhope.data.local.entity.YouTubeVideoEntity
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
+    abstract fun personalDataDao(): PersonalDataDao
     abstract fun noteCommentDao(): NoteCommentDao
     abstract fun tagDao(): TagDao
     abstract fun pinLogDao(): PinLogDao

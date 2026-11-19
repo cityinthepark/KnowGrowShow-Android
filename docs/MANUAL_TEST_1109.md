@@ -194,6 +194,26 @@
 
 ---
 
+---
+
+## H. 订阅购买页、删除账号、账号页（2026-11-19；模拟器 + Firebase 模拟器）
+
+准备：Firebase 模拟器在备用端口（`dev.properties` 里 `firebase.authPort/firestorePort/storagePort`）；用 `curl -X PATCH -H "Authorization: Bearer owner"` 往 `subscriptions/{uid}` 写 `status`、`store`、`expiresAt` 来假装后端。
+
+95. 欢迎页选「注册」→ Profile → Account → Register an account → 演示邮箱登录 → 登录后**自动弹出订阅页**（价格处转圈，约 10 秒后显示"暂时无法订阅"，因为模拟器没有 Play 商品）。点左上 ✕ 回账号页。
+96. 账号页（订阅 = 无）：顶部有横幅；订阅卡显示灰色「None」标签 + 「Subscribe」按钮，没有「Manage Subscription」。
+97. 往 `subscriptions/{uid}` 写 `active` + `google_play` + 20 天后到期：横幅消失；标签变「Active」，显示"Renews on …"，仍有「Subscribe」（30 天续订窗口内）和「Manage Subscription」；笔记开始同步上云。
+98. 改成 60 天后到期：「Subscribe」消失，只剩「Manage Subscription」。再把 `store` 改成 `app_store`：显示"Purchased through the App Store"，**两个按钮都没有**；订阅页写"Your subscription is through the App Store. Manage it there."
+99. 改成 `expired`：标签变红「Expired」，出现横幅，「Subscribe」回来，同步停止。
+100. 账号页最下面：Sign Out（蓝）和 Delete Account（红）在同一张"Account actions"卡片里。
+101. Delete Account → 确认框有加粗的"Deleting your account does NOT cancel your subscription…"和「Open Google Play subscriptions」链接 → Continue → 底部面板 → 调试版有「Developer demo: verify with email password & delete」→ 点它：回到欢迎页；Firestore 里 `users/{uid}` 下全空，Auth 账号没了；选「Use on this device only」→ Moments 里「No notes yet」（本机笔记被清），Bible 版本、已下载经文还在。
+102. 关掉网络再试删除：提示"需要联网，没有删除任何内容"，账号和数据都在。
+103. 账号页语言切到简体 / 繁体：上面这些文案都是中文。
+
+如果不对，截图并告诉我哪一条。
+
+---
+
 ## 测完收尾
 
 - 把手机日期、动画时长缩放、主题改回原样。

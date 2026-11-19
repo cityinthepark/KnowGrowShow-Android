@@ -8,5 +8,6 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AccountModule {
+    @Binds abstract fun deletionAuth(impl: FirebaseDeletionAuth): DeletionAuth
     @Binds abstract fun googleCredentialSource(impl: GoogleCredentialProvider): GoogleCredentialSource
 }

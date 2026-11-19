@@ -21,6 +21,8 @@ data class SubscriptionState(
     val purgeAfter: Instant? = null,
     val purgedAt: Instant? = null,
     val lastPurgedAt: Instant? = null,
+    /** `app_store` / `google_play`: where it was bought. Written by the backend, never by the client. */
+    val store: String? = null,
 ) {
     enum class Status(val wire: String) { Active("active"), Expired("expired") }
 
@@ -59,6 +61,7 @@ data class SubscriptionState(
         purgeAfter?.let { put("purgeAfter", it.toEpochMilli()) }
         purgedAt?.let { put("purgedAt", it.toEpochMilli()) }
         lastPurgedAt?.let { put("lastPurgedAt", it.toEpochMilli()) }
+        store?.let { put("store", it) }
     }.toString()
 
     companion object {
@@ -76,6 +79,7 @@ data class SubscriptionState(
                 purgeAfter = data.instant("purgeAfter"),
                 purgedAt = data.instant("purgedAt"),
                 lastPurgedAt = data.instant("lastPurgedAt"),
+                store = data.string("store"),
             )
         }
 
@@ -87,6 +91,7 @@ data class SubscriptionState(
                 SubscriptionState(
                     it, at("expiresAt"), o.optBoolean("willRenew"), o.optBoolean("billingIssue"),
                     at("expiredAt"), at("purgeAfter"), at("purgedAt"), at("lastPurgedAt"),
+                    o.optString("store").takeIf { s -> s.isNotEmpty() },
                 )
             }
         } catch (e: Exception) {
@@ -118,5 +123,47 @@ sealed interface SubscriptionEntitlement {
     companion object {
         /** A server (or cached) answer: no document is [None]. */
         fun of(state: SubscriptionState?): SubscriptionEntitlement = state?.let(::Subscription) ?: None
+    }
+}
+
+/** When a purchase is offered (docs/SUBSCRIPTION_RETENTION_PLAN.md §6 paywall; iOS `SubscriptionEntitlement.canPurchase`). */
+object SubscriptionPurchaseRules {
+    /** A purchase is offered this many days before an active subscription ends (the renewal window). */
+    const val RENEWAL_WINDOW_DAYS = 30
+    const val STORE_GOOGLE_PLAY = "google_play"
+    const val STORE_APP_STORE = "app_store"
+
+    /**
+     * No subscription, an expired one, or an active one that ends within the renewal window. An active
+     * one further out is not offered again; an unknown state offers nothing until it is read.
+     */
+    fun canPurchase(entitlement: SubscriptionEntitlement, now: Instant): Boolean = when (entitlement) {
+        SubscriptionEntitlement.Unknown -> false
+        SubscriptionEntitlement.None -> true
+        is SubscriptionEntitlement.Subscription -> {
+            val state = entitlement.state
+            if (state.status == SubscriptionState.Status.Expired) {
+                true
+            } else {
+                val end = state.expiresAt
+                end != null && end.toEpochMilli() - now.toEpochMilli() <= RENEWAL_WINDOW_DAYS * 86_400_000L
+            }
+        }
+    }
+
+    /** The store name of an active subscription bought somewhere other than Google Play (null otherwise). */
+    fun otherStore(entitlement: SubscriptionEntitlement): OtherStore? {
+        val state = entitlement.subscription ?: return null
+        if (state.status != SubscriptionState.Status.Active) return null
+        return when (val store = state.store) {
+            null, STORE_GOOGLE_PLAY -> null
+            STORE_APP_STORE -> OtherStore.AppStore
+            else -> OtherStore.Unknown(store)
+        }
+    }
+
+    sealed interface OtherStore {
+        data object AppStore : OtherStore
+        data class Unknown(val raw: String) : OtherStore
     }
 }

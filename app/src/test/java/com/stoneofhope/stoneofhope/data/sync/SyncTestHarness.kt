@@ -130,8 +130,11 @@ class FakeSubscriptionSource : SubscriptionSource {
     val reads = AtomicInteger()
     private val listeners = mutableListOf<(SubscriptionState?, Boolean) -> Unit>()
 
+    /** Called with the running read count, before the answer: lets a test make the document appear mid-poll. */
+    var onRead: (Int) -> Unit = {}
+
     override suspend fun readFromServer(uid: String): ServerRead {
-        reads.incrementAndGet()
+        onRead(reads.incrementAndGet())
         return if (unreachable) ServerRead.Unknown else ServerRead.Found(doc)
     }
 

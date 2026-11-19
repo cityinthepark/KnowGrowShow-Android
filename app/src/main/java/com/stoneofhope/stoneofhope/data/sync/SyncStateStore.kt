@@ -62,7 +62,19 @@ class CloudAccountFlags(private val prefs: SharedPreferences) {
      */
     var pendingWipeUid: String?
         get() = prefs.getString("pendingWipeUid", null)
-        set(value) = prefs.edit().apply { if (value == null) remove("pendingWipeUid") else putString("pendingWipeUid", value) }.apply()
+        set(value) = prefs.edit().apply {
+            if (value == null) remove("pendingWipeUid").remove("pendingWipeIsAccountDeletion") else putString("pendingWipeUid", value)
+        }.apply()
+
+    /** The unfinished wipe is an account deletion (retried by the user, not settled silently). Cleared together with [pendingWipeUid]. */
+    var pendingWipeIsAccountDeletion: Boolean
+        get() = prefs.getBoolean("pendingWipeIsAccountDeletion", false)
+        set(value) = prefs.edit().putBoolean("pendingWipeIsAccountDeletion", value).apply()
+
+    /** The account is gone but this device's personal data is not erased yet; finished at the next launch if the app was killed in between. */
+    var pendingLocalErase: Boolean
+        get() = prefs.getBoolean("pendingLocalErase", false)
+        set(value) = prefs.edit().putBoolean("pendingLocalErase", value).apply()
 
     /** One-time notice: "signed out because another device cleared the cloud; local data kept". */
     var showCloudResetNotice: Boolean

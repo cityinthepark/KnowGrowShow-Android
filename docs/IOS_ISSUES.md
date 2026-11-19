@@ -212,6 +212,16 @@ K1 补充：笔记推送也省略空字段。目前笔记里会被清空的只�
 | P1 ✅ | `NotesManager.chaptersWithNotes(on:)`（`37cf4bf`） | Today / 日历的"读过的章节"卡片把当天写过的**任何**带经文的笔记所在章节都算已读，包括只是引用经文的祷告和普通笔记；但 Reading Log 里没有记录 | 给祷告加经文后，卡片显示今天读了这一章，Reading Log 却是空的，两处不一致 | 安卓只计入经文笔记（BibleVerse）和章笔记，祷告和普通笔记引用经文不算读过 |
 | P2 | `NoteListCell` 祷告的经文展开 | 祷告只记一个版本（`versionAbbr`），不记保存时选了哪些版本；经文笔记（锚点）则显示**当前**选中的所有版本，改设置后旧记录跟着变 | 设置里换了版本，旧记录显示的版本也变 | 安卓祷告只显示自己保存的那个版本；要显示保存时的多个版本，得新增字段，会改同步格式（见会话讨论） |
 
+## Q. 订阅购买页 / 删除账号 / 账号页（2026-11-19）
+
+安卓照 iOS 做订阅购买页、删除账号和账号页重做时发现的问题。计划见 [ACCOUNT_SUBSCRIBE_PLAN.md](ACCOUNT_SUBSCRIBE_PLAN.md)。
+
+| # | iOS 位置 | 问题 | 影响 | 安卓做法 | iOS 修后安卓要改吗 |
+| --- | --- | --- | --- | --- | --- |
+| Q1 | `AccountAuthModel.shouldShowAppleEmailPrivacyHint` | 只在"关联了 Apple 且一个邮箱都没有"时提示；邮箱是 `@privaterelay.appleid.com`（Apple 隐藏邮箱）时什么也不说 | 用户看到一串乱码邮箱，不知道是什么，也不知道邮件会转发到哪 | 全部地址都是隐藏邮箱时另给一条提示（"这是 Apple 的私密转发邮箱，邮件会转发到你的真实邮箱"） | 不用；建议 iOS 也加这一条（文案三语见安卓 `account_email_apple_relay_hint`） |
+| Q2 | `AccountSettingsView` 删除确认 + `DeleteAccountSheet` | 文案只说删云端 / 账号 / 本机数据，**没说不会取消订阅** | 用户以为删了账号就不扣费，实际 App Store / Google Play 订阅还在继续扣款（上架审核也常问这点） | 确认框和删除页都写明"删除账号不会取消订阅，请自行到 Google Play 取消"，附打开订阅管理的按钮 | 不用；建议 iOS 同样加一句（"…到 App Store / 设置 → Apple ID → 订阅 取消"）并带"管理订阅"链接 |
+| Q3 | `AccountSettingsView.subscriptionSection` | 订阅行只有"有效 / 已到期 / 无"，看不到到期或续订日期，也看不到"扣款失败（`billingIssue`）"；`SubscriptionState` 里这些字段都已经读了 | 用户不知道什么时候到期；扣款失败时订阅还是"有效"，没有任何提示，直到真的过期 | 订阅卡显示"将于 X 续订 / X 到期（不会续订）"和扣款失败提醒 | 不用；建议 iOS 补上 |
+
 ---
 
 ## 安卓有意不同、但不算 iOS bug 的地方

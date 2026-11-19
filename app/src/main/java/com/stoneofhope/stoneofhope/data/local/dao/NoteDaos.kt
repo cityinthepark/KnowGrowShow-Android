@@ -267,3 +267,24 @@ interface PinLogDao {
     @Query("UPDATE PinLog SET needsSync = 1")
     suspend fun markAllDirty()
 }
+
+/** Account deletion: wipes the user's personal data and keeps non-personal content (Bible downloads, church-imported sermons). iOS `erasePersonalData`. */
+@Dao
+interface PersonalDataDao {
+    @Query("DELETE FROM indexedTexts") suspend fun indexedTexts()
+    @Query("DELETE FROM userVerses") suspend fun userVerses()
+    @Query("DELETE FROM noteComments") suspend fun noteComments()
+    @Query("DELETE FROM notes") suspend fun notes()
+    @Query("DELETE FROM tags") suspend fun tags()
+    @Query("DELETE FROM flashCards") suspend fun flashCards()
+    @Query("DELETE FROM chapterLogs") suspend fun chapterLogs()
+    @Query("DELETE FROM bookProgress") suspend fun bookProgress()
+    @Query("DELETE FROM PinLog") suspend fun pinLog()
+    @Query("DELETE FROM pinLogPendingDeletes") suspend fun pinLogPendingDeletes()
+    @Query("DELETE FROM youtubeVideos") suspend fun youtubeVideos()
+    @Query("DELETE FROM syncConflicts") suspend fun syncConflicts()
+    @Query("DELETE FROM sermons WHERE isUserData = 1") suspend fun userSermons()
+    @Query("DELETE FROM sermonSeries WHERE isUserData = 1") suspend fun userSeries()
+    @Query("SELECT imagePath FROM notes WHERE imagePath IS NOT NULL AND imagePath != ''") suspend fun imageNames(): List<String>
+    @Query("SELECT thumbnailPath FROM notes WHERE thumbnailPath IS NOT NULL AND thumbnailPath != ''") suspend fun thumbnailNames(): List<String>
+}

@@ -87,6 +87,13 @@ class SubscriptionService @Inject constructor(
     private val _entitlement = MutableStateFlow<SubscriptionEntitlement>(SubscriptionEntitlement.Unknown)
     val entitlement: StateFlow<SubscriptionEntitlement> = _entitlement.asStateFlow()
 
+    private val _promptRequested = MutableStateFlow(false)
+
+    /** Set after a sign-in; the app offers the purchase page once the subscription is known (iOS `promptRequested`). */
+    val promptRequested: StateFlow<Boolean> = _promptRequested.asStateFlow()
+    fun requestPurchasePrompt() { _promptRequested.value = true }
+    fun consumePurchasePrompt() { _promptRequested.value = false }
+
     private var listener: AutoCloseable? = null
     private var listeningUid: String? = null
     private var started = false
