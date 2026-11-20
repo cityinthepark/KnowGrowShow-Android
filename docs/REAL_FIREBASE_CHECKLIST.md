@@ -95,7 +95,7 @@ RevenueCat 后台 webhook 地址：`https://us-central1-knowgrowshow-d3609.cloud
 
 ### 3b. Google Play 订阅（购买页已写好，2026-11-19；真购买只能在 Play 上测，模拟器里只能看到"暂时无法订阅"）
 
-1. Play Console：建应用（包名 `com.stoneofhope.stoneofhope`）、上传内部测试包；创建订阅商品 id **`com.stoneofhope.stoneofhope.subscription.monthly`**（一个基础方案；要免费试用就加"首次试用"优惠）；把测试账号加进"许可测试人员"。
+1. Play Console：建应用（包名 `com.stoneofhope.stoneofhope`）、上传内部测试包；创建订阅商品 id **`stoneofhope.subscription.monthly`**（一个基础方案；要免费试用就加"首次试用"优惠）；把测试账号加进"许可测试人员"。
 2. 内部测试渠道安装后：登录 → 自动弹订阅页 → 应显示价格（如 "$x / month"）和试用天数；点"订阅" → Google Play 付款弹窗（测试账号不会真扣款）。
 3. 购买成功后 App 会确认（acknowledge）购买，并等 `subscriptions/{uid}` 变成 `active`（最多约 16 秒）。**这一步依赖后端的 Google Play 一路（实时通知 + Developer API，订阅方案 §10，还没做）**：在它做好前，买了也不会变 `active`，页面会停在"等待"然后什么也不发生——这是预期，不是安卓的 bug。
 4. 后端写入时 `store` 必须是 `google_play`，购买带的 `obfuscatedAccountId` 就是 Firebase uid（后端据此找账号）。

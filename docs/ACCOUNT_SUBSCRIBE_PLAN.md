@@ -17,7 +17,7 @@
 ## 2. 实现要点
 
 - **Play Billing 9.1.0**（`billing-ktx`，已在本机 Gradle 缓存里）。`BillingPort` 接口包住 `BillingClient`（查商品、发起购买、恢复=查已有购买、确认购买、监听购买更新），单元测试用假实现。
-- 商品 id 沿用 iOS 占位：`com.stoneofhope.stoneofhope.subscription.monthly`（Play 后台建同名订阅，一个基础方案）。免费试用天数取自商品的免费试用优惠阶段。
+- 商品 id：`stoneofhope.subscription.monthly`（原 iOS 占位 id 48 字符，超过 Play 的 40 字符上限，Android 改用短 id）（Play 后台建同名订阅，一个基础方案）。免费试用天数取自商品的免费试用优惠阶段。
 - 购买成功必须 **acknowledge**（3 天内不确认 Google 会退款）；确认后轮询 `subscriptions/{uid}` 最多 8 次 × 2 秒，`active` 就关页。待处理（`PENDING`）显示"等待批准"。
 - 购买页：全屏页面（路由 `subscribe`）；登录成功且没有有效订阅时自动弹一次（对应 iOS `promptRequested`），"暂不订阅"= 关页。
 - 删除账号的重新验证：Google（生产）；调试版另有邮箱+密码（只为在模拟器里能测）。Firebase 要求"最近登录"，所以先 reauthenticate 再动数据。

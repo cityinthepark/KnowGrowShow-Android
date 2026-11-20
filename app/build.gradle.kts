@@ -42,9 +42,9 @@ android {
     defaultConfig {
         applicationId = "com.stoneofhope.stoneofhope"
         minSdk = 28
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-internal"
+        targetSdk = 36
+        versionCode = 4
+        versionName = "4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

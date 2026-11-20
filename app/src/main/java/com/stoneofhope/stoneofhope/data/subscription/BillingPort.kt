@@ -27,7 +27,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** The one monthly subscription (a Play Console subscription with this id and one base plan). */
-const val SUBSCRIPTION_PRODUCT_ID = "com.stoneofhope.stoneofhope.subscription.monthly"
+const val SUBSCRIPTION_PRODUCT_ID = "stoneofhope.subscription.monthly"
 
 /** What the purchase page shows (iOS reads `Product`). [handle] is the store's own object, opaque to callers. */
 data class SubscriptionProduct(
