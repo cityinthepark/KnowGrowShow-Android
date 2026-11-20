@@ -101,7 +101,7 @@ RevenueCat 后台 webhook 地址：`https://us-central1-knowgrowshow-d3609.cloud
 4. 后端写入时 `store` 必须是 `google_play`，购买带的 `obfuscatedAccountId` 就是 Firebase uid（后端据此找账号）。
 5. 在 Play 里取消订阅后，`willRenew=false`：账号页显示"X 到期（不会续订）"；到期后 `expired` → 同步停止 + 横幅。
 6. 用 iOS 账号买的订阅（`store: app_store`）在安卓上登录：账号页显示"通过 App Store 购买"，没有"订阅"按钮；订阅页写"当前订阅来自 App Store，请在那里管理"。
-7. **删除账号**：账号页 → 删除账号 → 确认框（有"不会取消订阅"那句和打开 Google Play 订阅管理的按钮）→ 用 Google 重新验证 → 云端数据、缩略图、Auth 账号和本机个人数据都清掉，回到欢迎页。当前**不会**删 `private/{uid}/secureKeys/noteKey` 和 `subscriptions/{uid}`（客户端规则不允许），等后端 `deleteAccount` 函数。
+7. **删除账号**：账号页 → 删除账号 → 确认框（有"不会取消订阅"那句和打开 Google Play 订阅管理的按钮）→ 用 Google 重新验证 → 云端数据、缩略图、Auth 账号和本机个人数据都清掉，回到欢迎页。`private/{uid}/secureKeys/noteKey` 和 `subscriptions/{uid}` 客户端删不掉，由后端触发器 `cleanupAfterAccountDeleted` 在 Auth 账号被删后补删（部署该触发器之后才生效；部署后要核对这两处确实没了）。
 
 ## 4. 本次没验证 / 做不到的
 

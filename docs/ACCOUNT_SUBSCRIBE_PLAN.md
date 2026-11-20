@@ -55,7 +55,7 @@
 
 - Google Play 购买**不能在模拟器里真买**（需要 Play 后台建好应用、商品、测试账号，并上传内部测试包）。本次验证：单元测试（假 `BillingPort`）+ 模拟器上看购买页、"商品不可用"状态、入口规则；真购买放进 [REAL_FIREBASE_CHECKLIST.md](REAL_FIREBASE_CHECKLIST.md)。
 - 后端 Google Play 一路（RTDN + 查订阅 API + 写 `store: google_play`）是 Firebase 仓库的活，没做；在那之前买了也不会变 `active`。
-- 删除账号目前**不会**删 `private/{uid}/secureKeys/noteKey` 和 `subscriptions/{uid}`（客户端规则不允许），等 `deleteAccount` 后端函数。
+- 删除账号时客户端删不掉 `private/{uid}/secureKeys/noteKey` 和 `subscriptions/{uid}`（规则不允许）。后端已写好 Auth 账号被删时的清理触发器 `cleanupAfterAccountDeleted`（2026-11-20，KnowGrowShow-Firebase，**已提交、尚未部署**）：账号删除后补删这两处、`users/{uid}` 残留和缩略图；客户端不用改。同时 `playRtdn` 写订阅前先确认 Auth 用户还在，已删账号的续订通知不会把记录写回来（部署前要给 `play-billing` 加 Firebase Authentication Viewer 角色）。
 
 ## 5. 实现与验证结果（2026-11-19）
 
