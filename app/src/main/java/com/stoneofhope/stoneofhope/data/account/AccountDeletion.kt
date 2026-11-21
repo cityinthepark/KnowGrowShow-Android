@@ -6,7 +6,6 @@ import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.stoneofhope.stoneofhope.data.crypto.CryptoSession
-import com.stoneofhope.stoneofhope.data.image.NoteImageStore
 import com.stoneofhope.stoneofhope.data.local.AppDatabase
 import com.stoneofhope.stoneofhope.data.remote.NoteImageCloud
 import com.stoneofhope.stoneofhope.data.remote.RemoteStore
@@ -26,7 +25,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
-import androidx.room.withTransaction
 
 /** What the Firebase Auth side of an account deletion needs, so the order of steps can be tested. */
 interface DeletionAuth {
@@ -96,11 +94,12 @@ sealed interface DeleteAccountResult {
 }
 
 /**
- * Permanently deletes the account (iOS `CloudAccountService.deleteAccount`): cloud data → Firebase user →
- * this device's personal data. Safe order: re-authenticate → persist the "wipe in progress" marker, pause
- * and stop syncing → wipe the cloud and confirm it empty by server reads → delete the Auth user → erase
- * local data. Nothing irreversible runs before the cloud wipe was verified, and a failure anywhere leaves
- * the marker so the user can retry.
+ * Permanently deletes the account (iOS `CloudAccountService.deleteAccount`): cloud data → Firebase user.
+ * This device's notes and other data STAY (like a sign-out): they are marked for upload, so registering
+ * again uploads them to the new account. Safe order: re-authenticate → persist the "wipe in progress"
+ * marker, pause and stop syncing → wipe the cloud and confirm it empty by server reads → mark local data
+ * for re-upload → delete the Auth user → sign out locally. Nothing irreversible runs before the cloud wipe
+ * was verified, and a failure anywhere leaves the marker so the user can retry.
  *
  * Not touched (the client may not, per the security rules): `private/{uid}/secureKeys/noteKey` and
  * `subscriptions/{uid}`; the planned `deleteAccount` Cloud Function removes them. The store subscription
@@ -118,7 +117,6 @@ class AccountDeleter @Inject constructor(
     private val identity: SyncIdentity,
     private val state: SyncStateStore,
     private val db: AppDatabase,
-    private val localImages: NoteImageStore,
     private val onboarding: OnboardingPreferences,
 ) {
     /** An account deletion that did not finish and can be retried. */
@@ -162,6 +160,9 @@ class AccountDeleter @Inject constructor(
         if (auth.currentUid != uid) return DeleteAccountResult.RequiresReauth
         if (!network.isOnline.value) return DeleteAccountResult.NeedsNetwork
         if (!wipeCloud(uid)) return DeleteAccountResult.Incomplete
+        // The cloud is empty: from now on every local row is "not uploaded yet" (also if the app is killed
+        // before the account is gone), so a new account gets this phone's data.
+        cloudSync.resyncAfterCloudClear(uid)
 
         try {
             when (auth.deleteUser()) {
@@ -174,8 +175,7 @@ class AccountDeleter @Inject constructor(
             return DeleteAccountResult.DeleteFailed(e.message)
         }
 
-        // The account is gone. `pendingLocalErase` is persisted first, so a kill before the erase finishes
-        // is completed at the next launch ([finishPendingLocalEraseIfNeeded]).
+        // The account is gone: leave this device signed out, keeping its data, and back to the Welcome page.
         session.lock(clearCache = true)
         state.clearAccountEpoch(uid)
         state.resetPullCursor(uid)
@@ -184,9 +184,7 @@ class AccountDeleter @Inject constructor(
         identity.signOut()
         flags.pendingWipeUid = null
         flags.resumeSync()
-        flags.pendingLocalErase = true
         onboarding.resetToWelcome()
-        finishPendingLocalEraseIfNeeded()
         return DeleteAccountResult.Success
     }
 
@@ -195,30 +193,6 @@ class AccountDeleter @Inject constructor(
         val collections = WIPED_COLLECTIONS.map { async { remote.deleteAllDocuments(uid, it) } }
         val thumbnails = async { images.deleteAllThumbnails(uid, db.noteDao().imageNoteIds()) }
         collections.awaitAll().all { it } && thumbnails.await()
-    }
-
-    /** Also called at launch to recover when the app was killed between "account deleted" and "data erased". */
-    suspend fun finishPendingLocalEraseIfNeeded() {
-        if (!flags.pendingLocalErase) return
-        onboarding.resetToWelcome()
-        eraseLocalPersonalData()
-        flags.pendingLocalErase = false
-    }
-
-    /**
-     * Removes the user's personal data from this device (iOS `eraseLocalPersonalData`): every synced table,
-     * the user's own sermons and series, sync conflicts, the note picture files and pending PinLog deletes.
-     * Keeps downloaded Bible versions, the verse cache, church-imported sermons and the app preferences.
-     */
-    suspend fun eraseLocalPersonalData() {
-        val dao = db.personalDataDao()
-        val files = dao.imageNames() + dao.thumbnailNames()
-        db.withTransaction {
-            dao.indexedTexts(); dao.userVerses(); dao.noteComments(); dao.notes(); dao.tags(); dao.flashCards()
-            dao.chapterLogs(); dao.bookProgress(); dao.pinLog(); dao.pinLogPendingDeletes(); dao.youtubeVideos()
-            dao.syncConflicts(); dao.userSermons(); dao.userSeries()
-        }
-        files.toSet().forEach(localImages::delete)
     }
 
     companion object {

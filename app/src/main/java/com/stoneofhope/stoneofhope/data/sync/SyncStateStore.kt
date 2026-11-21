@@ -71,11 +71,6 @@ class CloudAccountFlags(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean("pendingWipeIsAccountDeletion", false)
         set(value) = prefs.edit().putBoolean("pendingWipeIsAccountDeletion", value).apply()
 
-    /** The account is gone but this device's personal data is not erased yet; finished at the next launch if the app was killed in between. */
-    var pendingLocalErase: Boolean
-        get() = prefs.getBoolean("pendingLocalErase", false)
-        set(value) = prefs.edit().putBoolean("pendingLocalErase", value).apply()
-
     /** One-time notice: "signed out because another device cleared the cloud; local data kept". */
     var showCloudResetNotice: Boolean
         get() = prefs.getBoolean("showCloudResetNotice", false)

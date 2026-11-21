@@ -10,7 +10,7 @@
 | 1 | 订阅购买页 + Google Play Billing | 一个月付商品；购买带 `obfuscatedAccountId = Firebase uid`；购买结果**不在设备上信**，只有后端写 `subscriptions/{uid}` 后才变 `active`（和 iOS 一样轮询刷新） |
 | 2 | `store` 字段 | `subscriptions/*` 客户端不可写（规则 `write: false`），所以"写 `store`"是后端（Google Play 实时通知那一路，§10，**还没做**）的事，值为 `google_play`（Apple 为 `app_store`）。安卓客户端：**读** `store`，用于"其他商店"提示和购买入口判断，并存进本地缓存 |
 | 3 | 购买入口规则（§6 付费墙） | 没文档 / `expired` → 允许；`active` 且离 `expiresAt` ≤ 30 天 → 允许（续订窗口）；`active` 且 > 30 天 → 不允许；未知 → 不显示。`store` 不是 `google_play` 的 active 订阅：提示"订阅来自 App Store，请到那里管理" |
-| 4 | 删除账号 | 和 iOS 同一套安全顺序：重新验证 → 写"进行中"标记 + 暂停同步 → 清空云端并**回读确认** → 删 Firebase 账号 → 清本机个人数据 → 回欢迎页。对话框**新增**一句："不会取消 Google Play 订阅，请到 Google Play 自己取消"，附"管理订阅"链接。后端清理函数（删 `private/{uid}`、`subscriptions/{uid}`）还没做，文案如实说明 |
+| 4 | 删除账号 | 和 iOS 同一套安全顺序：重新验证 → 写"进行中"标记 + 暂停同步 → 清空云端并**回读确认** → 把本机数据标记为待上传 → 删 Firebase 账号 → 本机退出登录 → 回欢迎页。**本机笔记等数据保留**（2026-11-20 改：删除账号只删云端和账号；重新注册后本机数据上传到新账号）。对话框**新增**一句："不会取消 Google Play 订阅，请到 Google Play 自己取消"，附"管理订阅"链接。后端清理函数 `cleanupAfterAccountDeleted`（删 `private/{uid}`、`subscriptions/{uid}`、残留的 `users/{uid}` 和缩略图）已部署，2026-11-20 真机删除一个测试账号验证过 |
 | 5 | Apple 隐藏邮箱提示 | iOS 只在"apple.com 已关联且没有任何邮箱"时提示。安卓同样，并多处理一种：邮箱是 `@privaterelay.appleid.com` 时提示"这是 Apple 的隐藏邮箱，邮件会转发到你的真实邮箱"（iOS 现在对这种情况什么也不说，见 IOS_ISSUES Q1） |
 | 6 | 账号页重做 | 保留 iOS 的信息与顺序，换成 Material 卡片，见 §3 |
 
@@ -21,7 +21,7 @@
 - 购买成功必须 **acknowledge**（3 天内不确认 Google 会退款）；确认后轮询 `subscriptions/{uid}` 最多 8 次 × 2 秒，`active` 就关页。待处理（`PENDING`）显示"等待批准"。
 - 购买页：全屏页面（路由 `subscribe`）；登录成功且没有有效订阅时自动弹一次（对应 iOS `promptRequested`），"暂不订阅"= 关页。
 - 删除账号的重新验证：Google（生产）；调试版另有邮箱+密码（只为在模拟器里能测）。Firebase 要求"最近登录"，所以先 reauthenticate 再动数据。
-- 本机清除（对应 iOS `erasePersonalData`）：笔记、评论、标签、闪卡、阅读记录、用户经文、划线、置顶、视频、用户自己的讲道/系列、同步冲突、笔记图片文件、待删除队列；**保留**已下载的圣经译本、经文缓存、教会导入的讲道、各项偏好。然后重置欢迎页标记。
+- 本机数据**不再清除**（2026-11-20 改；旧版会清笔记、评论、标签等）：删完账号后调用 `CloudSync.resyncAfterCloudClear`（清掉软删除记录、全部标记待上传、重置拉取游标），再退出登录并回到欢迎页；之后注册的新账号首次同步会把本机数据传上去。
 - 云端清空集合 = 同步用的 12 个集合 + `devices` + `settings` + `meta`（对应 iOS `CloudDataWipeService.userScopedCollections`，含 M9）+ Storage 缩略图。
 
 ## 3. 账号页（已登录）

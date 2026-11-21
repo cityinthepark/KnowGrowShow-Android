@@ -23,7 +23,6 @@ class StoneOfHopeApplication : Application(), Configuration.Provider {
     @Inject lateinit var syncTriggers: SyncTriggers
     @Inject lateinit var subscription: SubscriptionService
     @Inject lateinit var subscriptionStore: com.stoneofhope.stoneofhope.data.subscription.SubscriptionStore
-    @Inject lateinit var accountDeleter: com.stoneofhope.stoneofhope.data.account.AccountDeleter
     @Inject lateinit var cuvRepair: CuvUserVerseRepair
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
 
@@ -39,6 +38,5 @@ class StoneOfHopeApplication : Application(), Configuration.Provider {
         syncTriggers.start()
         // iOS `repairCUVVersificationIfNeeded`: once, fix verses frozen from the old CUV text.
         appScope.launch { cuvRepair.runIfNeeded() }
-        appScope.launch { accountDeleter.finishPendingLocalEraseIfNeeded() }
     }
 }

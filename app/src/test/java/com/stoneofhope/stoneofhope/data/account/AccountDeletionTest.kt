@@ -84,11 +84,11 @@ class AccountDeletionTest {
         val onboarding = OnboardingPreferences(prefs, a.flags)
         onboarding.completeWithCloud()
         val auth = FakeAuth(a, remote)
-        val deleter = AccountDeleter(auth, a.flags, a.cloudSync, a.session, remote, remote.images, a.network, a.identity, a.state, a.db, a.imageStore, onboarding)
+        val deleter = AccountDeleter(auth, a.flags, a.cloudSync, a.session, remote, remote.images, a.network, a.identity, a.state, a.db, onboarding)
         return Setup(a, auth, onboarding, deleter)
     }
 
-    @Test fun deletingWipesTheCloudThenTheAccountThenThePersonalDataOnThisPhone() = runTest {
+    @Test fun deletingWipesTheCloudAndTheAccountButKeepsThisPhonesDataForTheNextAccount() = runTest {
         val s = setup()
         assertEquals(2, remote.server.count(FirestoreSchema.NOTES))
         assertEquals(1, remote.images.objects.size)
@@ -103,22 +103,21 @@ class AccountDeletionTest {
         assertTrue(remote.images.objects.isEmpty())
         assertEquals("the thumbnail of the photo note was named", listOf("64a0000000000000000000c2"), remote.images.wipedKnownIds.toList())
 
-        // This phone: personal data gone, files gone, the rest stays.
+        // This phone keeps everything, all marked "not uploaded yet" so a new account receives it.
         val db = s.device.db
-        assertNull(db.noteDao().getById("64a0000000000000000000c1"))
-        assertNull(db.noteDao().getById("64a0000000000000000000c2"))
-        assertNull(db.tagDao().getById("64a0000000000000000000d1"))
-        assertNull(db.sermonDao().getById("64a0000000000000000000e2"))
-        assertNotNull("church-imported sermons are not personal", db.sermonDao().getById("64a0000000000000000000e1"))
-        assertFalse(s.device.imageStore.exists("F.jpg"))
-        assertFalse(s.device.imageStore.exists("T.jpg"))
+        assertTrue(db.noteDao().getById("64a0000000000000000000c1")!!.needsSync)
+        assertNotNull(db.noteDao().getById("64a0000000000000000000c2"))
+        assertTrue(db.tagDao().getById("64a0000000000000000000d1")!!.needsSync)
+        assertTrue(db.sermonDao().getById("64a0000000000000000000e2")!!.needsSync)
+        assertNotNull("church-imported sermons stay too", db.sermonDao().getById("64a0000000000000000000e1"))
+        assertTrue(s.device.imageStore.exists("F.jpg"))
+        assertTrue(s.device.imageStore.exists("T.jpg"))
 
         // Session and flags: signed out, nothing pending, back to the Welcome page.
         assertNull(s.device.identity.uid)
         assertFalse(s.device.flags.hasLinkedCloudAccount)
         assertNull(s.device.flags.pendingWipeUid)
         assertFalse(s.device.flags.isCloudSyncPaused)
-        assertFalse(s.device.flags.pendingLocalErase)
         assertFalse(s.deleter.hasPendingDeletion)
         assertFalse(s.onboarding.hasCompletedWelcomeOnboarding)
         assertFalse(s.onboarding.welcomeWantsCrossDeviceRegistration)
@@ -166,7 +165,7 @@ class AccountDeletionTest {
         remote.failingWipes.clear()
         assertEquals(DeleteAccountResult.Success, s.deleter.deleteAccount(credential))
         assertFalse(s.deleter.hasPendingDeletion)
-        assertNull(s.device.db.noteDao().getById("64a0000000000000000000c1"))
+        assertNotNull("still kept on this phone after the retry succeeded", s.device.db.noteDao().getById("64a0000000000000000000c1"))
     }
 
     @Test fun whenFirebaseWantsARecentSignInTheCloudIsGoneButTheAccountAndLocalDataStay() = runTest {
@@ -202,19 +201,6 @@ class AccountDeletionTest {
         val s = setup()
         s.device.identity.uid = null
         assertEquals(DeleteAccountResult.ReauthFailed(null), s.deleter.deleteAccount(credential))
-    }
-
-    @Test fun aKillBetweenAccountDeletedAndDataErasedIsFinishedAtTheNextLaunch() = runTest {
-        val s = setup()
-        s.device.flags.pendingLocalErase = true
-        s.deleter.finishPendingLocalEraseIfNeeded()
-        assertNull(s.device.db.noteDao().getById("64a0000000000000000000c1"))
-        assertFalse(s.device.flags.pendingLocalErase)
-        assertFalse(s.onboarding.hasCompletedWelcomeOnboarding)
-        // And when nothing is pending, nothing is touched.
-        s.device.db.noteDao().upsert(NoteEntity(id = "64a0000000000000000000c9", noteType = NoteType.Note, content = "new", createdAt = t0, updatedAt = t0))
-        s.deleter.finishPendingLocalEraseIfNeeded()
-        assertNotNull(s.device.db.noteDao().getById("64a0000000000000000000c9"))
     }
 
     @Test fun signingInAgainSettlesAnUnfinishedDeletionAndForgetsTheMarker() = runTest {
