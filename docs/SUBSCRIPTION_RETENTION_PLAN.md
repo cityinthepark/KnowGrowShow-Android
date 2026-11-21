@@ -102,11 +102,11 @@ KnowGrowShow-Firebase/functions/scripts/subscriptionDemo.sh
 | 状态 | 购买入口 |
 |---|---|
 | 没有文档 / `expired` | 允许 |
-| `active`，离 `expiresAt` **超过 30 天** | **不允许**；只显示"已订阅，到期日 X" |
-| `active`，离 `expiresAt` **30 天以内**（续订窗口） | 允许 |
+| `active` 且 `willRenew=true`（会自动续订） | **不允许**；只显示"已订阅，Renews on X"。月订阅的到期时间永远在 30 天内，按"离到期多少天"判断会让按钮常驻 |
+| `active` 且 `willRenew=false`（已取消），离 `expiresAt` **3 天以内**（续订窗口）或已过期时间但后端还没标 expired | 允许 |
+| `active` 且 `willRenew=false`，离 `expiresAt` 超过 3 天 | **不允许** |
 
-- 30 天做成一个常量，方便改。
-- 取消了自动续订（`willRenew=false`）但没到期，也按上表处理。
+- 3 天做成一个常量（`RENEWAL_WINDOW_DAYS`），方便改。2026-11-20 由 30 天改为"仅未续订 + 3 天"；iOS 仍是旧规则（30 天、不看 `willRenew`），需要同步。
 - 当前平台和文档的 `store` 不同（比如 Apple 订阅，现在在安卓上）：给用户一条提示，说明现有订阅来自另一家商店，要取消或管理得去那家商店。
 - 跨商店续订：旧商店的 `EXPIRATION` 事件在旧到期日才到，那时文档的到期时间已经被新购买改晚了。后端收到过期事件时，若文档里的 `expiresAt` 比该事件更晚就忽略，否则会把已续订的账号误判为过期。**后端目前有没有这条判断，要核对。**
 

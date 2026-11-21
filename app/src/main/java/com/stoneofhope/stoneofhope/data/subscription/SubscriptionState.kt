@@ -128,14 +128,15 @@ sealed interface SubscriptionEntitlement {
 
 /** When a purchase is offered (docs/SUBSCRIPTION_RETENTION_PLAN.md §6 paywall; iOS `SubscriptionEntitlement.canPurchase`). */
 object SubscriptionPurchaseRules {
-    /** A purchase is offered this many days before an active subscription ends (the renewal window). */
-    const val RENEWAL_WINDOW_DAYS = 30
+    /** A subscription that will not renew is offered again this many days before it ends (the renewal window). */
+    const val RENEWAL_WINDOW_DAYS = 3
     const val STORE_GOOGLE_PLAY = "google_play"
     const val STORE_APP_STORE = "app_store"
 
     /**
-     * No subscription, an expired one, or an active one that ends within the renewal window. An active
-     * one further out is not offered again; an unknown state offers nothing until it is read.
+     * No subscription, an expired one, or an active one that is NOT renewing and ends within the renewal
+     * window. An auto-renewing one is never offered again (it would show for a whole month); an unknown
+     * state offers nothing until it is read.
      */
     fun canPurchase(entitlement: SubscriptionEntitlement, now: Instant): Boolean = when (entitlement) {
         SubscriptionEntitlement.Unknown -> false
@@ -146,7 +147,7 @@ object SubscriptionPurchaseRules {
                 true
             } else {
                 val end = state.expiresAt
-                end != null && end.toEpochMilli() - now.toEpochMilli() <= RENEWAL_WINDOW_DAYS * 86_400_000L
+                !state.willRenew && end != null && end.toEpochMilli() - now.toEpochMilli() <= RENEWAL_WINDOW_DAYS * 86_400_000L
             }
         }
     }

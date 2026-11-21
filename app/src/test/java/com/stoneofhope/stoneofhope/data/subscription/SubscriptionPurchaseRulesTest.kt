@@ -26,13 +26,15 @@ class SubscriptionPurchaseRulesTest {
         assertFalse("unknown offers nothing until it is read", can(SubscriptionEntitlement.Unknown))
         assertTrue("never subscribed", can(SubscriptionEntitlement.None))
         assertTrue("expired", can(expired))
-        assertFalse("active, far from the end", can(active(31)))
-        assertTrue("active, exactly 30 days left: the renewal window opens", can(active(30)))
-        assertTrue(can(active(3)))
-        assertTrue("past the end but not yet expired by the backend", can(active(-1)))
-        assertFalse("active without an end date offers nothing", can(active(null)))
-        assertFalse("not renewing but far from the end is treated the same", can(active(60, willRenew = false)))
-        assertTrue(can(active(10, willRenew = false)))
+        assertFalse("auto-renewing: never offered, however close the end", can(active(2)))
+        assertFalse("auto-renewing, far from the end", can(active(31)))
+        assertFalse("auto-renewing, past the end but not yet expired by the backend (grace)", can(active(-1)))
+        assertFalse("active without an end date offers nothing", can(active(null, willRenew = false)))
+        assertFalse("not renewing, far from the end", can(active(60, willRenew = false)))
+        assertFalse("not renewing, 4 days left: not yet", can(active(4, willRenew = false)))
+        assertTrue("not renewing, exactly 3 days left: the window opens", can(active(3, willRenew = false)))
+        assertTrue(can(active(1, willRenew = false)))
+        assertTrue("not renewing, past the end but not yet expired by the backend", can(active(-1, willRenew = false)))
     }
 
     @Test fun anotherStoresSubscriptionIsNamed() {
