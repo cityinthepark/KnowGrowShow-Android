@@ -63,6 +63,7 @@ android {
         buildConfigField("int", "FIREBASE_EMULATOR_AUTH_PORT", "9099")
         buildConfigField("int", "FIREBASE_EMULATOR_FIRESTORE_PORT", "8080")
         buildConfigField("int", "FIREBASE_EMULATOR_STORAGE_PORT", "9199")
+        buildConfigField("int", "FIREBASE_EMULATOR_FUNCTIONS_PORT", "5001")
         buildConfigField("String", "DEMO_AUTH_EMAIL", "\"\"")
         buildConfigField("String", "DEMO_AUTH_PASSWORD", "\"\"")
     }
@@ -92,6 +93,7 @@ android {
             buildConfigField("int", "FIREBASE_EMULATOR_AUTH_PORT", devProperties.getProperty("firebase.authPort", "9099"))
             buildConfigField("int", "FIREBASE_EMULATOR_FIRESTORE_PORT", devProperties.getProperty("firebase.firestorePort", "8080"))
             buildConfigField("int", "FIREBASE_EMULATOR_STORAGE_PORT", devProperties.getProperty("firebase.storagePort", "9199"))
+            buildConfigField("int", "FIREBASE_EMULATOR_FUNCTIONS_PORT", devProperties.getProperty("firebase.functionsPort", "5001"))
             buildConfigField("String", "DEMO_AUTH_EMAIL", devString("demoAuth.email"))
             buildConfigField("String", "DEMO_AUTH_PASSWORD", devString("demoAuth.password"))
         }
@@ -189,6 +191,7 @@ dependencies {
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.storage)
+    implementation(libs.firebase.functions)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play)
     implementation(libs.googleid)

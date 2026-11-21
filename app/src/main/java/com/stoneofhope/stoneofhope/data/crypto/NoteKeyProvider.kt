@@ -1,12 +1,12 @@
 package com.stoneofhope.stoneofhope.data.crypto
 
 /**
- * Source of the per-account `note_key`. Today: `FirestoreNoteKeyProvider` reads / creates
- * `private/{uid}/secureKeys/noteKey` directly. After Blaze: swap in a Cloud Function-backed
- * provider (`getNoteEncryptionKey`); nothing else changes.
+ * Source of the per-account `note_key`: `CallableNoteKeyProvider` asks the `getNoteEncryptionKey` Cloud Function,
+ * which reads (or first creates) `private/{uid}/secureKeys/noteKey` with the Admin SDK. The app never accesses
+ * the `private` collection directly.
  */
 interface NoteKeyProvider {
-    /** The 32-byte key, creating it atomically on first use. Throws when it can't be obtained. */
+    /** The 32-byte key; the server creates it on first use. Throws when it can't be obtained. */
     suspend fun fetchOrCreate(ownerUid: String): ByteArray
 }
 

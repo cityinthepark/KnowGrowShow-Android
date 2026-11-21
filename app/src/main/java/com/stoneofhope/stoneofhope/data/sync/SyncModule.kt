@@ -6,7 +6,7 @@ import com.stoneofhope.stoneofhope.data.crypto.NoteKeyProvider
 import com.stoneofhope.stoneofhope.data.remote.NoteImageCloud
 import com.stoneofhope.stoneofhope.data.remote.RemoteStore
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseNoteImageCloud
-import com.stoneofhope.stoneofhope.data.remote.firestore.FirestoreNoteKeyProvider
+import com.stoneofhope.stoneofhope.data.remote.firestore.CallableNoteKeyProvider
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirestoreRemoteStore
 import com.stoneofhope.stoneofhope.data.subscription.BillingPort
 import com.stoneofhope.stoneofhope.data.subscription.FirestoreSubscriptionSource
@@ -34,7 +34,7 @@ annotation class ApplicationScope
 abstract class SyncBindings {
     @Binds abstract fun remoteStore(impl: FirestoreRemoteStore): RemoteStore
     @Binds abstract fun noteImageCloud(impl: FirebaseNoteImageCloud): NoteImageCloud
-    @Binds abstract fun noteKeyProvider(impl: FirestoreNoteKeyProvider): NoteKeyProvider
+    @Binds abstract fun noteKeyProvider(impl: CallableNoteKeyProvider): NoteKeyProvider
     @Binds abstract fun noteKeyCache(impl: KeystoreNoteKeyCache): NoteKeyCache
     @Binds abstract fun syncIdentity(impl: FirebaseSyncIdentity): SyncIdentity
     @Binds abstract fun subscriptionSource(impl: FirestoreSubscriptionSource): SubscriptionSource

@@ -8,6 +8,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.storage.FirebaseStorage
 import com.stoneofhope.stoneofhope.BuildConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -38,6 +39,7 @@ class FirebaseBootstrap @Inject constructor(@param:ApplicationContext private va
         val authPort = BuildConfig.FIREBASE_EMULATOR_AUTH_PORT
         val firestorePort = BuildConfig.FIREBASE_EMULATOR_FIRESTORE_PORT
         val storagePort = BuildConfig.FIREBASE_EMULATOR_STORAGE_PORT
+        val functionsPort = BuildConfig.FIREBASE_EMULATOR_FUNCTIONS_PORT
     }
 
     val emulator: Emulator? =
@@ -107,6 +109,14 @@ class FirebaseBootstrap @Inject constructor(@param:ApplicationContext private va
         }
     }
 
+    /** Cloud Functions callables (`getNoteEncryptionKey`); region = where the project deploys them. */
+    val functions: FirebaseFunctions by lazy {
+        check(_configured.value) { "Firebase is not configured" }
+        FirebaseFunctions.getInstance(FUNCTIONS_REGION).apply {
+            emulator?.let { useEmulator(it.host, it.functionsPort) }
+        }
+    }
+
     val auth: FirebaseAuth
         get() {
             check(_configured.value) { "Firebase is not configured" }
@@ -115,5 +125,6 @@ class FirebaseBootstrap @Inject constructor(@param:ApplicationContext private va
 
     private companion object {
         const val TAG = "FirebaseBootstrap"
+        const val FUNCTIONS_REGION = "us-central1"
     }
 }
