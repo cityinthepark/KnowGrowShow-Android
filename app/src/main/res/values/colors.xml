@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Edge colour of the launcher icon (ic_launcher_background.png), so the start-up screen is the icon's blue, not white. -->
+    <color name="launch_background">#0567B4</color>
+</resources>

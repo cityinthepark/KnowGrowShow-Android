@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.KnowGrowShow" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Before Android 12 the start-up screen is the window background. -->
+    <style name="Theme.KnowGrowShow" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background</item>
+    </style>
 </resources>
