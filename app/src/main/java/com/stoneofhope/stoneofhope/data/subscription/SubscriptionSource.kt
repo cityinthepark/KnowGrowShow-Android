@@ -1,6 +1,9 @@
 package com.stoneofhope.stoneofhope.data.subscription
 
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Source
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseBootstrap
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirestoreWireAdapter
@@ -54,21 +57,48 @@ class FirestoreSubscriptionSource @Inject constructor(
         }
     }
 
+    /**
+     * A Firestore listener that fails (permission change, expired token, long outage) is ended for good, so
+     * the subscription would stay unknown until the app restarted. Re-attach after a growing delay instead,
+     * until the caller closes it.
+     */
     override fun listen(uid: String, onEvent: (SubscriptionState?, Boolean) -> Unit): AutoCloseable {
-        val registration = ref(uid).addSnapshotListener { snapshot, error ->
-            if (snapshot == null || error != null) {
-                if (error != null) Log.w(TAG, "listener error", error)
-                return@addSnapshotListener
+        val handler = Handler(Looper.getMainLooper())
+        var registration: ListenerRegistration? = null
+        var closed = false
+        var failures = 0
+        lateinit var attach: () -> Unit
+        attach = {
+            if (!closed) {
+                registration = ref(uid).addSnapshotListener { snapshot, error ->
+                    if (closed) return@addSnapshotListener
+                    if (snapshot == null || error != null) {
+                        Log.w(TAG, "listener error", error)
+                        registration?.remove()
+                        val delay = retryDelayMs(failures++)
+                        handler.postDelayed({ attach() }, delay)
+                        return@addSnapshotListener
+                    }
+                    failures = 0
+                    val parsed = if (snapshot.exists()) SubscriptionState.fromWire(FirestoreWireAdapter.fromFirestore(snapshot.data.orEmpty())) else null
+                    onEvent(parsed, !snapshot.metadata.isFromCache)
+                }
             }
-            val parsed = if (snapshot.exists()) SubscriptionState.fromWire(FirestoreWireAdapter.fromFirestore(snapshot.data.orEmpty())) else null
-            onEvent(parsed, !snapshot.metadata.isFromCache)
         }
-        return AutoCloseable { registration.remove() }
+        attach()
+        return AutoCloseable {
+            closed = true
+            handler.removeCallbacksAndMessages(null)
+            registration?.remove()
+        }
     }
 
     private companion object {
         const val TAG = "SubscriptionSource"
         const val COLLECTION = "subscriptions"
         const val READ_TIMEOUT_MS = 3_000L
+
+        /** 5 s, 10 s, 20 s ... capped at 5 min. */
+        fun retryDelayMs(failures: Int): Long = minOf(5_000L shl minOf(failures, 6), 300_000L)
     }
 }
