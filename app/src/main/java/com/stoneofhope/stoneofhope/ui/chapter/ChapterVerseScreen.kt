@@ -103,7 +103,6 @@ fun ChapterVerseScreen(onBack: () -> Unit, onOpenNote: (noteId: String) -> Unit,
                 focusRequester = composerFocus,
                 onSend = { text, _ -> viewModel.send(text, mode) },
                 top = { ModeSwitch(mode) { mode = it } },
-                dismissKeyboardOnSend = true,
             )
         }
         CommentActionsHost(

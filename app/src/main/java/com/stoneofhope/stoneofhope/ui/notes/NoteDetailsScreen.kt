@@ -645,6 +645,7 @@ private fun CommentLine(item: ThreadItem, actions: CommentActionsState, onAction
  * 5 lines, a round send button, and for unanswered prayers an "Answered Today" toggle above it while
  * typing (iOS `commentComposer`).
  * [top] sits above the field (the chapter verse page's Reflection / Prayer switch).
+ * After a send the field loses focus, so the keyboard closes (as on iOS).
  */
 @Composable
 internal fun Composer(
@@ -653,8 +654,6 @@ internal fun Composer(
     focusRequester: FocusRequester,
     onSend: (String, Boolean) -> Unit,
     top: (@Composable () -> Unit)? = null,
-    /** The chapter verse page: after a prayer / note is added, the keyboard goes away. */
-    dismissKeyboardOnSend: Boolean = false,
 ) {
     val c = AppTheme.colors
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -712,7 +711,7 @@ internal fun Composer(
                     onSend(text.trim(), markAnswered)
                     text = ""
                     answered = false
-                    if (dismissKeyboardOnSend) focusManager.clearFocus()
+                    focusManager.clearFocus() // iOS `submitComment` drops the focus too: the keyboard goes away after a send
                 },
                 enabled = canSend,
                 shape = CircleShape,
