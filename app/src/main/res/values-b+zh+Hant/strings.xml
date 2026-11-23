@@ -630,4 +630,9 @@
     <string name="subscribe_failed">訂閱沒有成功。</string>
     <string name="subscribe_failed_removed">訂閱沒有成功，所以沒有建立帳戶。</string>
     <string name="subscribe_in_progress">付款正在處理中，訂閱很快會生效。</string>
+    <string name="notice_channel_name">訂閱</string>
+    <string name="notice_expired_title">您的訂閱已到期</string>
+    <string name="notice_expired_body">同步已暫停，您的資料仍保存在這支手機上。點按即可重新訂閱。</string>
+    <string name="notice_purged_title">雲端備份已清除</string>
+    <string name="notice_purged_body">重新訂閱後，這支手機上的資料會再次上傳。</string>
 </resources>

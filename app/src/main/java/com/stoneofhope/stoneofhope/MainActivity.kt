@@ -1,7 +1,16 @@
 package com.stoneofhope.stoneofhope
 
 import android.content.Intent
+import android.Manifest
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.stoneofhope.stoneofhope.data.subscription.OpenAccountRequest
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionNotifier
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -33,11 +42,25 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var appearance: AppearancePreferences
+    @Inject lateinit var subscriptionNotifier: SubscriptionNotifier
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        subscriptionNotifier.permissionAsked()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         IncomingShare.offer(intent)
+        OpenAccountRequest.offer(intent)
+        // The "subscription ended" notice needs the Android 13+ notification permission; ask once, only when a notice is due.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                subscriptionNotifier.wantsPermission.collect { wants ->
+                    if (wants && Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
         setContent {
             val theme by appearance.theme.collectAsStateWithLifecycle()
             val fontSize by appearance.fontSize.collectAsStateWithLifecycle()
@@ -75,5 +98,6 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         IncomingShare.offer(intent)
+        OpenAccountRequest.offer(intent)
     }
 }

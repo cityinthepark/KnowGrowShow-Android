@@ -630,4 +630,9 @@
     <string name="subscribe_failed">订阅没有成功。</string>
     <string name="subscribe_failed_removed">订阅没有成功，所以没有创建账户。</string>
     <string name="subscribe_in_progress">付款正在处理中，订阅很快会生效。</string>
+    <string name="notice_channel_name">订阅</string>
+    <string name="notice_expired_title">您的订阅已到期</string>
+    <string name="notice_expired_body">同步已暂停，您的数据仍保存在这部手机上。点按即可重新订阅。</string>
+    <string name="notice_purged_title">云端备份已清除</string>
+    <string name="notice_purged_body">重新订阅后，这部手机上的数据会再次上传。</string>
 </resources>

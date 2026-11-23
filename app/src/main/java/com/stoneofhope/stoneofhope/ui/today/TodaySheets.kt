@@ -108,7 +108,7 @@ fun PrayerSheet(
                 config = BibleRefConfig.FlashCard,
                 languages = bibleRefLanguages,
                 help = BibleRefHelp.Prayer,
-                showAbbreviations = false,
+                showAbbreviations = true,
             )
             OutlinedTextField(
                 value = text,

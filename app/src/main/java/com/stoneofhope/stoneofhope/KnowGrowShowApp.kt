@@ -36,8 +36,6 @@ import com.stoneofhope.stoneofhope.data.sermon.YouTubeLinkParser
 import com.stoneofhope.stoneofhope.ui.sermon.AudioBarViewModel
 import com.stoneofhope.stoneofhope.ui.subscription.SubscribeScreen
 import com.stoneofhope.stoneofhope.ui.subscription.SubscribePromptEffect
-import com.stoneofhope.stoneofhope.ui.subscription.SubscriptionBannerBar
-import com.stoneofhope.stoneofhope.ui.subscription.rememberSubscriptionBanner
 import com.stoneofhope.stoneofhope.ui.sermon.CreateVideoSheet
 import com.stoneofhope.stoneofhope.ui.sermon.FloatingAudioBar
 import com.stoneofhope.stoneofhope.ui.sermon.LocalSermonNavigation
@@ -97,7 +95,6 @@ private object Routes {
     const val Account = "account"
     const val Subscribe = "subscribe"
     const val SyncConflicts = "syncConflicts"
-    const val Gamma = "gamma"
     const val ComingSoon = "comingSoon/{title}"
     const val FlashCards = "flashCards"
     const val Profile = "profile"
@@ -185,7 +182,14 @@ fun KnowGrowShowApp(
     // On pushed pages the audio bar sits below the page (MainScreen puts it above the tab bar).
     val barBelowPage = audio.visible && backStack?.destination?.route.let { it != null && it != Routes.Main && it != Routes.Welcome }
     val share by IncomingShare.pending.collectAsStateWithLifecycle()
-    val subscriptionBanner = rememberSubscriptionBanner()
+    // Tapping the "subscription ended" notification opens the Account page (not before the Welcome choice).
+    val openAccount by com.stoneofhope.stoneofhope.data.subscription.OpenAccountRequest.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(openAccount) {
+        if (!openAccount) return@LaunchedEffect
+        val route = navController.currentDestination?.route
+        if (route != null && route != Routes.Welcome && route != Routes.Account) navController.navigate(Routes.Account)
+        com.stoneofhope.stoneofhope.data.subscription.OpenAccountRequest.consume()
+    }
 
     // iOS pops the verse deck on every return to the foreground; here: first foreground and after 30+ min away (IOS_ISSUES L4).
     val scope = rememberCoroutineScope()
@@ -206,14 +210,11 @@ fun KnowGrowShowApp(
     ) {
         CompositionLocalProvider(LocalSermonNavigation provides sermonNav) {
         Column(Modifier.fillMaxSize()) {
-            // Above the pages (not over them), so a page's top bar and back button stay reachable.
-            SubscriptionBannerBar(subscriptionBanner)
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
                 modifier = Modifier.weight(1f)
-                    .then(if (barBelowPage) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)
-                    .then(if (subscriptionBanner.visible) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
+                    .then(if (barBelowPage) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier),
             ) {
                 composable(Routes.Welcome) {
                     // Like iOS, both choices land on the tabs; cloud sign-in lives under Settings.
@@ -382,11 +383,7 @@ fun KnowGrowShowApp(
                         onOpenTags = { navController.navigate(Routes.MyTags) },
                         onOpenVersions = { navController.navigate(Routes.BibleVersions) },
                         onOpenAccount = { navController.navigate(Routes.Account) },
-                        onOpenGamma = { navController.navigate(Routes.Gamma) },
                     )
-                }
-                composable(Routes.Gamma) {
-                    com.stoneofhope.stoneofhope.ui.gamma.GammaScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.BibleVersions) {
                     BibleVersionsScreen(onBack = { navController.popBackStack() }, onOpenCopyright = { abbr -> navController.navigate("bibleVersion/$abbr") })

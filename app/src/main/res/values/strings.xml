@@ -651,4 +651,9 @@
     <string name="subscribe_failed">The subscription didn\'t go through.</string>
     <string name="subscribe_failed_removed">The subscription didn\'t go through, so no account was created.</string>
     <string name="subscribe_in_progress">Your payment is being processed. Your subscription will turn on shortly.</string>
+    <string name="notice_channel_name">Subscription</string>
+    <string name="notice_expired_title">Your subscription has ended</string>
+    <string name="notice_expired_body">Sync is paused and your data stays on this phone. Tap to subscribe again.</string>
+    <string name="notice_purged_title">Your cloud backup was cleared</string>
+    <string name="notice_purged_body">Subscribe again and this phone\'s data will be uploaded again.</string>
 </resources>

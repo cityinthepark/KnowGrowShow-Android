@@ -22,6 +22,7 @@ class StoneOfHopeApplication : Application(), Configuration.Provider {
     @Inject lateinit var onboarding: OnboardingPreferences
     @Inject lateinit var syncTriggers: SyncTriggers
     @Inject lateinit var subscription: SubscriptionService
+    @Inject lateinit var subscriptionNotifier: com.stoneofhope.stoneofhope.data.subscription.SubscriptionNotifier
     @Inject lateinit var subscriptionStore: com.stoneofhope.stoneofhope.data.subscription.SubscriptionStore
     @Inject lateinit var cuvRepair: CuvUserVerseRepair
     @Inject @ApplicationScope lateinit var appScope: CoroutineScope
@@ -35,6 +36,7 @@ class StoneOfHopeApplication : Application(), Configuration.Provider {
         if (onboarding.shouldConfigureFirebaseOnLaunch) firebase.configureIfNeeded()
         subscription.start()
         subscriptionStore.start()
+        subscriptionNotifier.start()
         syncTriggers.start()
         // iOS `repairCUVVersificationIfNeeded`: once, fix verses frozen from the old CUV text.
         appScope.launch { cuvRepair.runIfNeeded() }

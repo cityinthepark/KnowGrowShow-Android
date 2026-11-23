@@ -230,7 +230,7 @@ fun SermonEditScreen(onBack: () -> Unit, onDeleted: () -> Unit, viewModel: Sermo
                 }
                 BibleReferenceField(
                     value = reference, onValueChange = { reference = it }, config = BibleRefConfig.Sermon,
-                    languages = viewModel.bibleRefLanguages, help = BibleRefHelp.Sermon, showAbbreviations = false,
+                    languages = viewModel.bibleRefLanguages, help = BibleRefHelp.Sermon, showAbbreviations = true,
                 )
                 OutlinedTextField(
                     value = preacher, onValueChange = { preacher = it }, label = { Text(stringResource(R.string.sermon_preacher)) },
