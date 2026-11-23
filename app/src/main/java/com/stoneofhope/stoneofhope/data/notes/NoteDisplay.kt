@@ -229,6 +229,26 @@ data class ResolvedVerse(
             }
             return MarkedVerse(combinedContent, all)
         }
+
+    /**
+     * Like [combined], but a range of several verses puts each verse on its own line behind its number
+     * ("16 For God so loved…"), marks moved along. One verse stays as it is: the reference already names it.
+     */
+    val numbered: MarkedVerse
+        get() {
+            val shown = verses.filter { it.second.isNotEmpty() }
+            if (shown.size < 2) return combined
+            val text = StringBuilder()
+            val all = mutableListOf<VerseMark>()
+            shown.forEachIndexed { i, (n, body) ->
+                if (i > 0) text.append('\n')
+                text.append(n).append(' ')
+                val base = text.length
+                marks[n].orEmpty().mapTo(all) { it.copy(start = it.start + base, end = it.end + base) }
+                text.append(body)
+            }
+            return MarkedVerse(text.toString(), all)
+        }
 }
 
 /** One version's text of a verse anchor (an element of iOS `verseVersionBlocks`). */

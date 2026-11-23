@@ -27,7 +27,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** One card as the screens show it: its reference and the verse text frozen in `userVerses`, marks included. */
-data class FlashCardUi(val card: FlashCardEntity, val reference: String, val verse: MarkedVerse) {
+data class FlashCardUi(
+    val card: FlashCardEntity,
+    val reference: String,
+    val verse: MarkedVerse,
+    /** [verse] with each verse of a range numbered on its own line, for the card back and the deck. */
+    val numberedVerse: MarkedVerse = verse,
+) {
     val id: String get() = card.id
     val isArchived: Boolean get() = card.isArchived
 }
@@ -66,8 +72,9 @@ class FlashCardsViewModel @Inject constructor(
     val state: StateFlow<FlashCardsState> = combine(repository.observeLive(), verseData) { cards, (versesById, marks) ->
         FlashCardsState(
             cards.map { card ->
-                val verse = FlashCards.anchor(card)?.let { VerseDisplay.resolve(it, versesById, marks) }?.combined?.trimmed() ?: MarkedVerse("")
-                FlashCardUi(card, FlashCards.displayRef(card).orEmpty(), verse)
+                val resolved = FlashCards.anchor(card)?.let { VerseDisplay.resolve(it, versesById, marks) }
+                val verse = resolved?.combined?.trimmed() ?: MarkedVerse("")
+                FlashCardUi(card, FlashCards.displayRef(card).orEmpty(), verse, resolved?.numbered?.trimmed() ?: verse)
             },
             loaded = true,
         )

@@ -373,7 +373,7 @@ private fun FlipCard(ui: FlashCardUi) {
                     verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                 ) {
                     Text(ui.reference, style = textStyle(17, weight = FontWeight.Bold), color = brown)
-                    MarkedText(ui.verse.annotated(), style = textStyle(26, 1.4f, FontWeight.SemiBold), color = c.neutral100, modifier = Modifier.testTag("flashBack"))
+                    MarkedText(ui.numberedVerse.annotated(), style = textStyle(26, 1.4f, FontWeight.SemiBold), color = c.neutral100, modifier = Modifier.testTag("flashBack"))
                 }
             }
         }
@@ -453,7 +453,7 @@ private fun DeckPage(ui: FlashCardUi, onTap: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
                 Text(ui.reference, style = textStyle(17, weight = FontWeight.Bold), color = Color.White, modifier = Modifier.testTag("flashDeckRef"))
-                MarkedText(ui.verse.annotated(), style = textStyle(26, 1.4f, FontWeight.SemiBold), color = Color.White, modifier = Modifier.testTag("flashDeckVerse"))
+                MarkedText(ui.numberedVerse.annotated(), style = textStyle(26, 1.4f, FontWeight.SemiBold), color = Color.White, modifier = Modifier.testTag("flashDeckVerse"))
             }
         }
     }
