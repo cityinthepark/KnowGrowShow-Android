@@ -10,14 +10,16 @@ import kotlinx.coroutines.tasks.await
 /** The three Firebase Auth calls `linkOrSignIn` needs, so its branching can be tested without Firebase. */
 interface AuthPort {
     val hasCurrentUser: Boolean
-    suspend fun signIn(credential: AuthCredential)
+    /** Returns true when this sign-in created the Firebase account. */
+    suspend fun signIn(credential: AuthCredential): Boolean
     suspend fun link(credential: AuthCredential)
 }
 
 class FirebaseAuthPort(private val bootstrap: FirebaseBootstrap) : AuthPort {
     private val auth: FirebaseAuth get() = bootstrap.auth
     override val hasCurrentUser: Boolean get() = auth.currentUser != null
-    override suspend fun signIn(credential: AuthCredential) { auth.signInWithCredential(credential).await() }
+    override suspend fun signIn(credential: AuthCredential): Boolean =
+        auth.signInWithCredential(credential).await().additionalUserInfo?.isNewUser == true
     override suspend fun link(credential: AuthCredential) {
         val user = auth.currentUser ?: throw SocialSignInException(SocialSignInException.Kind.NoUser)
         user.linkWithCredential(credential).await()

@@ -20,7 +20,10 @@ import com.stoneofhope.stoneofhope.data.account.RegisteredDevice
 import com.stoneofhope.stoneofhope.data.crypto.CryptoSession
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseBootstrap
 import com.stoneofhope.stoneofhope.data.settings.OnboardingPreferences
+import com.stoneofhope.stoneofhope.data.subscription.SubscribeFlow
 import com.stoneofhope.stoneofhope.data.subscription.SubscriptionPurchaseRules
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionStore
+import com.stoneofhope.stoneofhope.ui.subscription.findActivity
 import com.stoneofhope.stoneofhope.data.subscription.SubscriptionService
 import com.stoneofhope.stoneofhope.data.sync.CloudSync
 import com.stoneofhope.stoneofhope.data.sync.SyncIdentity
@@ -52,6 +55,8 @@ class AccountViewModel @Inject constructor(
     private val onboarding: OnboardingPreferences,
     private val clock: Clock,
     private val subscriptionService: SubscriptionService,
+    private val subscribeFlow: SubscribeFlow,
+    private val subscriptionStore: SubscriptionStore,
     session: CryptoSession,
 ) : ViewModel() {
 
@@ -88,6 +93,12 @@ class AccountViewModel @Inject constructor(
     var isRegistering by mutableStateOf(false)
         private set
     var registerError by mutableStateOf<String?>(null)
+
+    /** What the subscribe button ended with, when it is worth telling the user (null = nothing to say). */
+    @get:StringRes var subscribeResultRes by mutableStateOf<Int?>(null)
+
+    /** The product shown on the registration sheet (price and free-trial length). */
+    val subscribeProduct = subscriptionStore.product
 
     /** Same alert, for failures that have a localized message (Google sign-in). */
     @get:StringRes var registerErrorRes by mutableStateOf<Int?>(null)
@@ -193,6 +204,29 @@ class AccountViewModel @Inject constructor(
         account.linkOrSignIn(google.credential(activity))
         refreshState()
         subscriptionService.requestPurchasePrompt()
+    }
+
+    /**
+     * The one-step "Subscribe": Google sign-in, then Google Play's payment sheet. A new account whose payment
+     * certainly did not happen is removed again ([SubscribeFlow]). [activity] hosts both system sheets.
+     */
+    fun subscribeWithGoogle(activity: Context) = runRegistration {
+        check(bootstrap.configured.value) { "Cloud sync isn't available in this build" }
+        val host = activity.findActivity() ?: error("No activity")
+        subscribeResultRes = null
+        val result = subscribeFlow.run(host) { google.credential(activity) }
+        refreshState()
+        subscribeResultRes = when (result) {
+            SubscribeFlow.Result.Subscribed, SubscribeFlow.Result.SignedIn -> null
+            SubscribeFlow.Result.NotAvailable -> R.string.subscribe_unavailable
+            SubscribeFlow.Result.InProgress -> R.string.subscribe_in_progress
+            is SubscribeFlow.Result.Declined -> if (result.accountRemoved) R.string.subscribe_failed_removed else R.string.subscribe_failed
+        }
+    }
+
+    /** Opening the sheet loads the product so it can show the price and the free trial. */
+    fun loadSubscriptionProduct() {
+        viewModelScope.launch { subscriptionStore.load() }
     }
 
     fun reloadDevices() {

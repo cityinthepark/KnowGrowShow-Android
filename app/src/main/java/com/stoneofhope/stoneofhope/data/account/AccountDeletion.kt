@@ -122,7 +122,11 @@ class AccountDeleter @Inject constructor(
     /** An account deletion that did not finish and can be retried. */
     val hasPendingDeletion: Boolean get() = flags.pendingWipeUid != null && flags.pendingWipeIsAccountDeletion
 
-    suspend fun deleteAccount(credential: AuthCredential): DeleteAccountResult {
+    /**
+     * [returnToWelcome] false keeps the user where they are after the account is gone (the subscribe flow
+     * removing the account it just created, and showing why).
+     */
+    suspend fun deleteAccount(credential: AuthCredential, returnToWelcome: Boolean = true): DeleteAccountResult {
         if (!network.isOnline.value) return DeleteAccountResult.NeedsNetwork
 
         val uid: String
@@ -153,10 +157,10 @@ class AccountDeleter @Inject constructor(
         flags.pendingWipeIsAccountDeletion = true
         flags.pauseSync(CloudAccountFlags.SyncPauseReason.UserSignOut)
         cloudSync.cancelAndWait()
-        return continueDeletion(uid)
+        return continueDeletion(uid, returnToWelcome)
     }
 
-    private suspend fun continueDeletion(uid: String): DeleteAccountResult {
+    private suspend fun continueDeletion(uid: String, returnToWelcome: Boolean = true): DeleteAccountResult {
         if (auth.currentUid != uid) return DeleteAccountResult.RequiresReauth
         if (!network.isOnline.value) return DeleteAccountResult.NeedsNetwork
         if (!wipeCloud(uid)) return DeleteAccountResult.Incomplete
@@ -184,7 +188,7 @@ class AccountDeleter @Inject constructor(
         identity.signOut()
         flags.pendingWipeUid = null
         flags.resumeSync()
-        onboarding.resetToWelcome()
+        if (returnToWelcome) onboarding.resetToWelcome()
         return DeleteAccountResult.Success
     }
 

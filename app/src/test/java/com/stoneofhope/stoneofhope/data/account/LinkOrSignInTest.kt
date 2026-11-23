@@ -22,11 +22,11 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LinkOrSignInTest {
 
-    private class FakeAuthPort(var hasUser: Boolean, var linkError: Exception? = null) : AuthPort {
+    private class FakeAuthPort(var hasUser: Boolean, var linkError: Exception? = null, var createsAccount: Boolean = false) : AuthPort {
         val calls = mutableListOf<String>()
         val signedInWith = mutableListOf<AuthCredential>()
         override val hasCurrentUser: Boolean get() = hasUser
-        override suspend fun signIn(credential: AuthCredential) { calls += "signIn"; signedInWith += credential; hasUser = true }
+        override suspend fun signIn(credential: AuthCredential): Boolean { calls += "signIn"; signedInWith += credential; hasUser = true; return createsAccount }
         override suspend fun link(credential: AuthCredential) { calls += "link"; linkError?.let { throw it } }
     }
 
@@ -53,6 +53,16 @@ class LinkOrSignInTest {
         device.account.linkOrSignIn(google)
         assertEquals(listOf("signIn"), port.calls)
         assertCompleted()
+    }
+
+    @Test fun reportsWhetherTheSignInCreatedTheAccount() = runTest {
+        val created = port(hasUser = false).also { it.createsAccount = true }
+        assertTrue(device.account.linkOrSignIn(google))
+        assertEquals(listOf("signIn"), created.calls)
+        port(hasUser = false)
+        assertFalse("an existing account is just signed in", device.account.linkOrSignIn(google))
+        port(hasUser = true)
+        assertFalse("linking never creates an account", device.account.linkOrSignIn(google))
     }
 
     @Test fun withASessionItLinksTheCredential() = runTest {

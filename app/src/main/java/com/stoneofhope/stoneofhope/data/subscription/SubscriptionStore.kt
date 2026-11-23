@@ -69,33 +69,59 @@ class SubscriptionStore @Inject constructor(
         }
     }
 
+    /** How a purchase attempt ended, for callers that must know whether money may have moved. */
+    enum class PurchaseResult {
+        /** Active on the server. */
+        Active,
+
+        /** Paid or waiting for approval, but not active yet (or unknown): never undo anything the user did. */
+        NotActive,
+
+        /** Certainly nothing was bought (cancelled, refused, no product). */
+        Declined,
+    }
+
     /** Returns true once the subscription is active on the server. */
-    suspend fun purchase(activity: Activity, uid: String): Boolean {
+    suspend fun purchase(activity: Activity, uid: String): Boolean = purchaseResult(activity, uid) == PurchaseResult.Active
+
+    suspend fun purchaseResult(activity: Activity, uid: String): PurchaseResult {
         val product = _product.value
         if (product == null) {
             _notice.value = Notice.Unavailable
-            return false
+            return PurchaseResult.Declined
         }
         _isWorking.value = true
         return try {
             when (val outcome = billing.purchase(activity, product, uid)) {
                 is PurchaseOutcome.Purchased -> {
                     finish(outcome.purchase)
-                    waitForActivation(uid)
+                    if (waitForActivation(uid)) PurchaseResult.Active else PurchaseResult.NotActive
                 }
-                PurchaseOutcome.Pending -> { _notice.value = Notice.Pending; false }
-                PurchaseOutcome.Cancelled -> false
-                PurchaseOutcome.Failed -> { _notice.value = Notice.Unavailable; false }
+                PurchaseOutcome.Pending -> { _notice.value = Notice.Pending; PurchaseResult.NotActive }
+                PurchaseOutcome.Cancelled -> PurchaseResult.Declined
+                PurchaseOutcome.Failed -> {
+                    _notice.value = Notice.Unavailable
+                    // "Failed" is not proof that nothing was bought: only call it declined when this account owns nothing.
+                    if (ownsNothing()) PurchaseResult.Declined else PurchaseResult.NotActive
+                }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "purchase failed", e)
             _notice.value = Notice.Unavailable
-            false
+            PurchaseResult.NotActive // unknown whether the store charged: keep everything
         } finally {
             _isWorking.value = false
         }
+    }
+
+    private suspend fun ownsNothing(): Boolean = try {
+        billing.ownedPurchases().isEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
     }
 
     /** Re-reads what this Google account already owns, acknowledges it, and waits for the backend. */

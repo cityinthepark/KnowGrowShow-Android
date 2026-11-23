@@ -130,6 +130,23 @@ class SubscriptionStoreTest {
         assertFalse(store.isWorking.value)
     }
 
+    @Test fun purchaseResultSaysWhetherMoneyMayHaveMoved() = runTest {
+        val (store, _) = store()
+        store.load()
+        billing.outcome = PurchaseOutcome.Cancelled
+        assertEquals(SubscriptionStore.PurchaseResult.Declined, store.purchaseResult(activity, "user-1"))
+        billing.outcome = PurchaseOutcome.Pending
+        assertEquals(SubscriptionStore.PurchaseResult.NotActive, store.purchaseResult(activity, "user-1"))
+        billing.outcome = PurchaseOutcome.Failed
+        assertEquals("nothing owned: certainly not bought", SubscriptionStore.PurchaseResult.Declined, store.purchaseResult(activity, "user-1"))
+        billing.owned = listOf(StorePurchase("tok-9", isPending = false, acknowledged = true))
+        assertEquals("a purchase exists: do not call it declined", SubscriptionStore.PurchaseResult.NotActive, store.purchaseResult(activity, "user-1"))
+        billing.outcome = PurchaseOutcome.Purchased(StorePurchase("tok-1", isPending = false, acknowledged = false))
+        assertEquals("paid, backend silent", SubscriptionStore.PurchaseResult.NotActive, store.purchaseResult(activity, "user-1"))
+        remote.subscription.doc = active
+        assertEquals(SubscriptionStore.PurchaseResult.Active, store.purchaseResult(activity, "user-1"))
+    }
+
     @Test fun purchasingWithoutAProductSaysUnavailable() = runTest {
         billing.product = null
         val (store, _) = store()

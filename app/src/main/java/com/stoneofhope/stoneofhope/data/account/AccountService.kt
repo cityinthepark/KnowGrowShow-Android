@@ -116,25 +116,29 @@ class AccountService @Inject constructor(
      * iOS `linkOrSignIn(credential:)` for Google: sign in when there is no session, otherwise link the
      * credential to the current user. A credential that already belongs to another account signs into
      * that account instead (this device's local data then merges in by stable ids).
+     * Returns true when this call created a brand-new Firebase account (the subscribe flow may remove such an
+     * account again if the purchase does not happen).
      */
-    suspend fun linkOrSignIn(credential: AuthCredential) {
+    suspend fun linkOrSignIn(credential: AuthCredential): Boolean {
         settlePendingWipeBeforeSignIn() // L4: never link into a half signed-out session
         if (!authPort.hasCurrentUser) {
-            authPort.signIn(credential)
+            val created = authPort.signIn(credential)
             completeSignIn()
-            return
+            return created
         }
+        var created = false
         try {
             authPort.link(credential)
         } catch (e: Exception) {
             when (e.authErrorCode) {
-                ERROR_CREDENTIAL_ALREADY_IN_USE, ERROR_EMAIL_ALREADY_IN_USE -> authPort.signIn(credential)
-                ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL -> authPort.signIn(e.updatedCredential ?: throw e)
+                ERROR_CREDENTIAL_ALREADY_IN_USE, ERROR_EMAIL_ALREADY_IN_USE -> created = authPort.signIn(credential)
+                ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL -> created = authPort.signIn(e.updatedCredential ?: throw e)
                 ERROR_PROVIDER_ALREADY_LINKED -> Unit // already linked to this user: just finish
                 else -> throw e
             }
         }
         completeSignIn()
+        return created
     }
 
     /**

@@ -530,8 +530,8 @@
     <!-- Account (iOS AccountSettingsView) -->
     <string name="account_title">Account</string>
     <string name="account_local_only">Local device only</string>
-    <string name="account_register">Register an account</string>
-    <string name="account_register_footer">To access your data from different device, register first.</string>
+    <string name="account_register">Subscribe</string>
+    <string name="account_register_footer">Subscribe to open your data on other devices and on the web.</string>
     <string name="account_sign_in_method">Sign-in method</string>
     <string name="account_email">Email</string>
     <string name="account_method_signed_in">Signed in</string>
@@ -540,7 +540,7 @@
     <string name="account_method_google">Sign in with Google</string>
     <string name="account_method_apple">Sign in with Apple</string>
     <string name="account_method_phone">Phone sign-in</string>
-    <string name="account_register_sheet_title">Register</string>
+    <string name="account_register_sheet_title">Subscribe</string>
     <string name="account_registering">Signing in…</string>
     <string name="account_register_google">Continue with Google</string>
     <string name="account_auth_error_title">Could not register</string>
@@ -645,4 +645,10 @@
     <string name="account_delete_wrong_account">That is not the account you are signed in with, so nothing was deleted. Please choose the same account you signed in with.</string>
     <string name="account_email_apple_hint">Apple did not share an email with this app. Your account is still valid; some sign-ins only expose a private relay address on first use.</string>
     <string name="account_email_apple_relay_hint">This is Apple\'s private relay address. Mail sent to it is forwarded to your real inbox.</string>
+    <string name="subscribe_with_google">Subscribe with Google</string>
+    <string name="subscribe_sheet_trial">%1$d-day free trial, then %2$s / month</string>
+    <string name="account_sign_in_existing">Already have an account? Sign in</string>
+    <string name="subscribe_failed">The subscription didn\'t go through.</string>
+    <string name="subscribe_failed_removed">The subscription didn\'t go through, so no account was created.</string>
+    <string name="subscribe_in_progress">Your payment is being processed. Your subscription will turn on shortly.</string>
 </resources>

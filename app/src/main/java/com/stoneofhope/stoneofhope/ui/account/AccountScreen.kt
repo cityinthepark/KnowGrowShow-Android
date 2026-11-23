@@ -138,6 +138,16 @@ fun AccountScreen(
 
     if (showRegistration) RegisterSheet(viewModel, onDismiss = { showRegistration = false })
 
+    viewModel.subscribeResultRes?.let { res ->
+        val close = { viewModel.subscribeResultRes = null }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text(stringResource(R.string.account_subscription)) },
+            text = { Text(stringResource(res)) },
+            confirmButton = { TextButton(onClick = close, modifier = Modifier.testTag("subscribeResultOk")) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
@@ -467,8 +477,9 @@ private fun formatTimestamp(at: Instant): String = DateFormat.getDateTimeInstanc
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RegisterSheet(viewModel: AccountViewModel, onDismiss: () -> Unit) {
-    LaunchedEffect(Unit) { viewModel.prepareCloud() }
+    LaunchedEffect(Unit) { viewModel.prepareCloud(); viewModel.loadSubscriptionProduct() }
     val context = LocalContext.current
+    val product by viewModel.subscribeProduct.collectAsStateWithLifecycle()
     val signedIn by viewModel.user.collectAsStateWithLifecycle()
     val isAnonymous by viewModel.isAnonymous.collectAsStateWithLifecycle()
     LaunchedEffect(isAnonymous, signedIn) { if (!isAnonymous) onDismiss() }
@@ -476,11 +487,26 @@ private fun RegisterSheet(viewModel: AccountViewModel, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = { if (!viewModel.isRegistering) onDismiss() }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).testTag("registerSheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.account_register_sheet_title), style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(
+            Text(stringResource(R.string.subscribe_benefits), style = MaterialTheme.typography.bodyMedium)
+            product?.let { p ->
+                Text(
+                    if (p.trialDays != null) stringResource(R.string.subscribe_sheet_trial, p.trialDays, p.displayPrice)
+                    else stringResource(R.string.subscribe_monthly, p.displayPrice),
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.testTag("subscribeSheetPrice"),
+                )
+            }
+            Button(
+                onClick = { viewModel.subscribeWithGoogle(context) },
+                enabled = !viewModel.isRegistering,
+                modifier = Modifier.fillMaxWidth().testTag("subscribeGoogle"),
+            ) { Text(stringResource(R.string.subscribe_with_google)) }
+            Text(stringResource(R.string.subscribe_terms), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(
                 onClick = { viewModel.signInWithGoogle(context) },
                 enabled = !viewModel.isRegistering,
                 modifier = Modifier.fillMaxWidth().testTag("registerGoogle"),
-            ) { Text(stringResource(R.string.account_register_google)) }
+            ) { Text(stringResource(R.string.account_sign_in_existing)) }
 
             if (BuildConfig.DEBUG) {
                 var email by rememberSaveable { mutableStateOf(viewModel.demoEmail) }

@@ -509,8 +509,8 @@
     <!-- Account (iOS AccountSettingsView) -->
     <string name="account_title">帳戶</string>
     <string name="account_local_only">僅使用本機</string>
-    <string name="account_register">註冊帳戶</string>
-    <string name="account_register_footer">若要在其他裝置上存取您的資料，請先註冊。</string>
+    <string name="account_register">訂閱</string>
+    <string name="account_register_footer">訂閱後即可在其他裝置和網頁上開啟您的資料。</string>
     <string name="account_sign_in_method">登入方式</string>
     <string name="account_email">電子郵件</string>
     <string name="account_method_signed_in">已登入</string>
@@ -519,7 +519,7 @@
     <string name="account_method_google">Google 登入</string>
     <string name="account_method_apple">Apple 登入</string>
     <string name="account_method_phone">手機登入</string>
-    <string name="account_register_sheet_title">註冊</string>
+    <string name="account_register_sheet_title">訂閱</string>
     <string name="account_registering">正在登入…</string>
     <string name="account_register_google">使用 Google 繼續</string>
     <string name="account_auth_error_title">無法完成註冊</string>
@@ -624,4 +624,10 @@
     <string name="account_delete_wrong_account">您選擇的不是目前登入的帳號，因此沒有刪除任何內容。請選擇您登入時使用的同一個帳號。</string>
     <string name="account_email_apple_hint">Apple 未向此 App 提供電子郵件地址，帳號仍有效；部分情況僅於首次登入時透過私密轉寄信箱提供。</string>
     <string name="account_email_apple_relay_hint">這是 Apple 的私密轉寄信箱。寄到這個地址的郵件會轉寄到你的真實信箱。</string>
+    <string name="subscribe_with_google">使用 Google 訂閱</string>
+    <string name="subscribe_sheet_trial">%1$d 天免費試用，之後 %2$s / 月</string>
+    <string name="account_sign_in_existing">已有帳戶？登入</string>
+    <string name="subscribe_failed">訂閱沒有成功。</string>
+    <string name="subscribe_failed_removed">訂閱沒有成功，所以沒有建立帳戶。</string>
+    <string name="subscribe_in_progress">付款正在處理中，訂閱很快會生效。</string>
 </resources>
