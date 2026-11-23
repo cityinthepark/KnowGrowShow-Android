@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.ui.flashcard
 
+import com.stoneofhope.stoneofhope.ui.notes.numberedVerse
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -373,7 +374,7 @@ private fun FlipCard(ui: FlashCardUi) {
                     verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                 ) {
                     Text(ui.reference, style = textStyle(17, weight = FontWeight.Bold), color = brown)
-                    MarkedText(ui.numberedVerse.annotated(), style = textStyle(26, 1.4f, FontWeight.SemiBold), color = c.neutral100, modifier = Modifier.testTag("flashBack"))
+                    FlashVerses(ui, c.neutral100, c.scriptureInk, Modifier.testTag("flashBack"))
                 }
             }
         }
@@ -453,7 +454,7 @@ private fun DeckPage(ui: FlashCardUi, onTap: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
                 Text(ui.reference, style = textStyle(17, weight = FontWeight.Bold), color = Color.White, modifier = Modifier.testTag("flashDeckRef"))
-                MarkedText(ui.numberedVerse.annotated(), style = textStyle(26, 1.4f, FontWeight.SemiBold), color = Color.White, modifier = Modifier.testTag("flashDeckVerse"))
+                FlashVerses(ui, Color.White, Color.White, Modifier.testTag("flashDeckVerse"))
             }
         }
     }
@@ -469,5 +470,20 @@ private fun CircleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
         modifier = Modifier.size(DeckDesign.controlSize).testTag(tag),
     ) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, description, tint = Color.White, modifier = Modifier.size(18.dp)) }
+    }
+}
+
+/** The card's verse; a range of several verses is one paragraph per verse behind a superscript number, as in notes. */
+@Composable
+private fun FlashVerses(ui: FlashCardUi, color: Color, numberInk: Color, modifier: Modifier = Modifier) {
+    val style = textStyle(26, 1.4f, FontWeight.SemiBold)
+    val resolved = ui.resolved
+    val shown = resolved?.verses?.filter { it.second.isNotBlank() }.orEmpty()
+    if (resolved == null || shown.size <= 1) {
+        MarkedText(ui.verse.annotated(), style = style, color = color, modifier = modifier)
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+            shown.forEach { (n, text) -> MarkedText(numberedVerse(n, resolved.verse(n, text), numberInk.copy(alpha = 0.7f)), style = style, color = color) }
+        }
     }
 }

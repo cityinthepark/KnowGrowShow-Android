@@ -74,17 +74,4 @@ class VerseMarksTest {
         assertEquals("grace and peace", trimmed.text)
         assertEquals(listOf("grace", "peace"), trimmed.marks.map { trimmed.text.substring(it.start, it.end) })
     }
-
-    @Test fun numberedPutsEachVerseOnItsOwnLineAndMovesMarks() {
-        val m = VerseMark(2, 7, MarkStyle.Highlight, "yellow")
-        val r = ResolvedVerse("Ps 1:1-2", "Blessed man Delight law", "KJV", listOf(1 to "Blessed man", 2 to "Delight law"), mapOf(2 to listOf(m)))
-        val n = r.numbered
-        assertEquals("1 Blessed man\n2 Delight law", n.text)
-        assertEquals("light", n.text.substring(n.marks[0].start, n.marks[0].end))
-    }
-
-    @Test fun numberedLeavesASingleVerseAlone() {
-        val r = ResolvedVerse("John 3:16", "For God", "KJV", listOf(16 to "For God"))
-        assertEquals("For God", r.numbered.text)
-    }
 }

@@ -10,6 +10,7 @@ import com.stoneofhope.stoneofhope.data.flashcard.FlashCards
 import com.stoneofhope.stoneofhope.data.local.AppDatabase
 import com.stoneofhope.stoneofhope.data.local.entity.FlashCardEntity
 import com.stoneofhope.stoneofhope.data.notes.MarkedVerse
+import com.stoneofhope.stoneofhope.data.notes.ResolvedVerse
 import com.stoneofhope.stoneofhope.data.notes.VerseDisplay
 import com.stoneofhope.stoneofhope.data.notes.VerseMarks
 import com.stoneofhope.stoneofhope.data.repository.FlashCardRepository
@@ -31,8 +32,8 @@ data class FlashCardUi(
     val card: FlashCardEntity,
     val reference: String,
     val verse: MarkedVerse,
-    /** [verse] with each verse of a range numbered on its own line, for the card back and the deck. */
-    val numberedVerse: MarkedVerse = verse,
+    /** The verses one by one, so the card back and the deck can number a range as notes do. */
+    val resolved: ResolvedVerse? = null,
 ) {
     val id: String get() = card.id
     val isArchived: Boolean get() = card.isArchived
@@ -74,7 +75,7 @@ class FlashCardsViewModel @Inject constructor(
             cards.map { card ->
                 val resolved = FlashCards.anchor(card)?.let { VerseDisplay.resolve(it, versesById, marks) }
                 val verse = resolved?.combined?.trimmed() ?: MarkedVerse("")
-                FlashCardUi(card, FlashCards.displayRef(card).orEmpty(), verse, resolved?.numbered?.trimmed() ?: verse)
+                FlashCardUi(card, FlashCards.displayRef(card).orEmpty(), verse, resolved)
             },
             loaded = true,
         )
