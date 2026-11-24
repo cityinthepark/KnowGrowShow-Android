@@ -34,6 +34,9 @@ class MyTagsViewModel @Inject constructor(private val repository: TagRepository)
         viewModelScope.launch { repository.create(name) }
     }
 
+    /** Creates a tag and returns it (or the one that already carries the name). */
+    suspend fun createNow(name: String): TagEntity? = repository.create(name)
+
     suspend fun rename(id: String, name: String): TagRenameResult = repository.rename(id, name)
 
     fun delete(id: String) {

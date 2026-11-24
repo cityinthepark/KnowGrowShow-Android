@@ -1,5 +1,8 @@
 package com.stoneofhope.stoneofhope.data.sermon
 
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.LocaleList
@@ -146,9 +149,19 @@ class ScriptCapturePreferences(private val prefs: SharedPreferences) {
     @Inject
     constructor(@ApplicationContext context: Context) : this(context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE))
 
+    private fun read() = ScriptCaptureDuration.clamped(prefs.getInt(ScriptCaptureDuration.KEY, ScriptCaptureDuration.DEFAULT))
+
+    private val _secondsFlow = MutableStateFlow(read())
+
+    /** The one live value: the video page's quick setting and the Settings page both watch it, so a change in one shows in the other. */
+    val secondsFlow: StateFlow<Int> = _secondsFlow.asStateFlow()
+
     var seconds: Int
-        get() = ScriptCaptureDuration.clamped(prefs.getInt(ScriptCaptureDuration.KEY, ScriptCaptureDuration.DEFAULT))
-        set(value) = prefs.edit { putInt(ScriptCaptureDuration.KEY, ScriptCaptureDuration.clamped(value)) }
+        get() = read()
+        set(value) {
+            prefs.edit { putInt(ScriptCaptureDuration.KEY, ScriptCaptureDuration.clamped(value)) }
+            _secondsFlow.value = read()
+        }
 }
 
 @Module

@@ -123,12 +123,10 @@ abstract class ContainerViewModel(
     /** iOS `selectedBibleVersionsBracketed`: "[KJV] [CUV]". */
     val versionsLabel: String = selected.joinToString(" ") { "[" + BibleVersions.toDisplay(it) + "]" }
 
-    private val _scriptSeconds = MutableStateFlow(scriptPrefs.seconds)
-    val scriptSeconds: StateFlow<Int> = _scriptSeconds.asStateFlow()
+    val scriptSeconds: StateFlow<Int> = scriptPrefs.secondsFlow
 
     fun setScriptSeconds(value: Int) {
         scriptPrefs.seconds = value
-        _scriptSeconds.value = scriptPrefs.seconds
     }
 
     private var transcript: List<TranscriptSegment>? = null
@@ -283,7 +281,6 @@ class SermonViewModel @Inject constructor(
 @Composable
 fun SermonScreen(
     onBack: () -> Unit,
-    onOpenNote: (String) -> Unit,
     onEdit: (String) -> Unit,
     onOpenVersions: () -> Unit,
     viewModel: SermonViewModel = hiltViewModel(),
@@ -314,7 +311,6 @@ fun SermonScreen(
         onScriptSeconds = viewModel::setScriptSeconds,
         onScript = viewModel::captureScript,
         onBack = onBack,
-        onOpenNote = onOpenNote,
         onAction = viewModel::onAction,
         onSaveNote = viewModel::saveNote,
         isOnline = isOnline,
@@ -482,7 +478,7 @@ class VideoViewModel @Inject constructor(
 
 /** iOS `YouTubeVideoNoteView`. */
 @Composable
-fun VideoScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit, viewModel: VideoViewModel = hiltViewModel()) {
+fun VideoScreen(onBack: () -> Unit, viewModel: VideoViewModel = hiltViewModel()) {
     val videoState by viewModel.videoState.collectAsStateWithLifecycle()
     val notes by viewModel.notes.collectAsStateWithLifecycle()
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
@@ -511,7 +507,6 @@ fun VideoScreen(onBack: () -> Unit, onOpenNote: (String) -> Unit, viewModel: Vid
         onScriptSeconds = viewModel::setScriptSeconds,
         onScript = viewModel::captureScript,
         onBack = onBack,
-        onOpenNote = onOpenNote,
         onAction = viewModel::onAction,
         onSaveNote = viewModel::saveNote,
         isOnline = isOnline,

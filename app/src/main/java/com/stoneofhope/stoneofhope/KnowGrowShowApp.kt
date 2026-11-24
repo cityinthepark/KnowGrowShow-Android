@@ -344,7 +344,6 @@ fun KnowGrowShowApp(
                 ) {
                     SermonScreen(
                         onBack = { navController.popBackStack() },
-                        onOpenNote = { id -> navController.navigate(Routes.noteDetails(id)) },
                         onEdit = { id -> navController.navigate(Routes.sermonEdit(id)) },
                         onOpenVersions = { navController.navigate(Routes.BibleVersions) },
                     )
@@ -374,7 +373,6 @@ fun KnowGrowShowApp(
                 ) {
                     VideoScreen(
                         onBack = { navController.popBackStack() },
-                        onOpenNote = { id -> navController.navigate(Routes.noteDetails(id)) },
                     )
                 }
                 composable(Routes.Profile) {

@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +59,12 @@ import com.stoneofhope.stoneofhope.ui.theme.AppTheme
 import java.time.LocalDate
 
 // The three card styles of the redesigned list (docs/design/note-list §2).
+
+/** A tap opens the note; with no [onOpen] only a long press (the menu) reacts, and a tap leaves no ripple. */
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.tapOrMenu(onOpen: (() -> Unit)?, onMenu: () -> Unit): Modifier =
+    if (onOpen != null) combinedClickable(onClick = onOpen, onLongClick = onMenu)
+    else pointerInput(onMenu) { detectTapGestures(onLongPress = { onMenu() }) }
 
 private val CardShape = RoundedCornerShape(20.dp)
 
@@ -116,7 +124,8 @@ fun NoteListCard(
     maxLines: Int,
     verseExpanded: Boolean,
     verseBlocks: List<VerseVersionBlock>,
-    onOpen: () -> Unit,
+    /** Null: tapping the card does nothing (the sermon and video pages show everything in place); long press still opens the menu. */
+    onOpen: (() -> Unit)?,
     onMenu: () -> Unit,
     onToggleVerse: () -> Unit,
 ) {
@@ -127,7 +136,7 @@ fun NoteListCard(
     val crowded = card.prayerRef != null && answered
     val hasBottomRow = card.threadCount > 0 || card.tagNames.isNotEmpty() || crowded
     CardSurface(Modifier.testTag("noteRow_${note.id}")) {
-        Column(Modifier.combinedClickable(onClick = onOpen, onLongClick = onMenu).padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 6.dp)) {
+        Column(Modifier.tapOrMenu(onOpen, onMenu).padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 6.dp)) {
             Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TypeChip(card.badge, Modifier.weight(1f, fill = false))
@@ -244,11 +253,11 @@ private fun scriptureFill(c: AppColors) = c.noteTypeBibleVerse.copy(alpha = 0.06
 /** A `.bibleVerse` anchor (design §2.3): the verse in full on purple, then "N reflections" and "⋯". */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun VerseAnchorCard(card: NoteCardUi, sectionDay: LocalDate?, onOpen: () -> Unit, onMenu: () -> Unit) {
+fun VerseAnchorCard(card: NoteCardUi, sectionDay: LocalDate?, onOpen: (() -> Unit)?, onMenu: () -> Unit) {
     val c = AppTheme.colors
     val note = card.note
     CardSurface(Modifier.testTag("noteRow_${note.id}")) {
-        Column(Modifier.combinedClickable(onClick = onOpen, onLongClick = onMenu)) {
+        Column(Modifier.tapOrMenu(onOpen, onMenu)) {
             Column(Modifier.fillMaxWidth().background(scriptureFill(c)).padding(horizontal = 16.dp, vertical = 12.dp)) {
                 ScriptureHeader(card.verseRef.orEmpty(), card.badge.source, cardTime(note.createdAt, sectionDay), note)
                 if (card.showsBody) {

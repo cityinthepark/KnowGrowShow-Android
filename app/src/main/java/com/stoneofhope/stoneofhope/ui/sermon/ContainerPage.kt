@@ -198,7 +198,6 @@ fun ContainerPage(
     onScriptSeconds: (Int) -> Unit,
     onScript: suspend (time: Double?) -> ScriptResult,
     onBack: () -> Unit,
-    onOpenNote: (String) -> Unit,
     onAction: (NoteEntity, NoteAction) -> Unit,
     onSaveNote: (content: String, chapterNote: Boolean) -> Unit,
     isOnline: Boolean,
@@ -304,12 +303,12 @@ fun ContainerPage(
                 items(notes.cards, key = { it.note.id }) { card ->
                     VerseBackfillEffect(card, isOnline, onBackfillVerse)
                     if (card.isAnchor) {
-                        VerseAnchorCard(card, sectionDay, onOpen = { onOpenNote(card.note.id) }, onMenu = { noteActions.open(card.note.id) })
+                        VerseAnchorCard(card, sectionDay, onOpen = null, onMenu = { noteActions.open(card.note.id) })
                     } else {
                         NoteListCard(
-                            card = card, sectionDay = sectionDay, maxLines = 6, verseExpanded = false, verseBlocks = emptyList(),
-                            onOpen = { onOpenNote(card.note.id) }, onMenu = { noteActions.open(card.note.id) },
-                            onToggleVerse = { onOpenNote(card.note.id) },
+                            card = card, sectionDay = sectionDay, maxLines = Int.MAX_VALUE, verseExpanded = false, verseBlocks = emptyList(),
+                            onOpen = null, onMenu = { noteActions.open(card.note.id) },
+                            onToggleVerse = {},
                         )
                     }
                 }

@@ -38,8 +38,7 @@ class SettingsViewModel @Inject constructor(
     private val _showOnLaunch = MutableStateFlow(flashCards.showOnLaunch)
     val showOnLaunch: StateFlow<Boolean> = _showOnLaunch
 
-    private val _scriptSeconds = MutableStateFlow(script.seconds)
-    val scriptSeconds: StateFlow<Int> = _scriptSeconds
+    val scriptSeconds: StateFlow<Int> = script.secondsFlow
 
     fun setTheme(value: ThemePreference) = appearance.setTheme(value)
 
@@ -52,7 +51,6 @@ class SettingsViewModel @Inject constructor(
 
     fun setScriptSeconds(value: Int) {
         script.seconds = value
-        _scriptSeconds.value = script.seconds
     }
 }
 

@@ -118,6 +118,30 @@ fun MyTagsScreen(onBack: () -> Unit, onOpenTag: (String) -> Unit, viewModel: MyT
                     Text(stringResource(R.string.tags_empty), color = c.neutral50, modifier = Modifier.fillMaxWidth().padding(24.dp))
                 }
             }
+            // The three system tags are always listed; one that no note uses yet is only made when it is tapped,
+            // so opening this page never creates (and syncs) tags the user did not ask for.
+            if (state.loaded) {
+                val missing = PresetTag.entries.filter { kind -> state.tags.none { PresetTag.of(it.name) == kind } }
+                items(missing, key = { "preset_" + it.name }) { kind ->
+                    val name = stringResource(
+                        when (kind) {
+                            PresetTag.Trash -> R.string.tag_preset_trash
+                            PresetTag.Milestone -> R.string.tag_preset_milestone
+                            PresetTag.Transform -> R.string.tag_preset_transform
+                        },
+                    )
+                    Surface(
+                        onClick = { scope.launch { viewModel.createNow(name)?.let { onOpenTag(it.id) } } },
+                        shape = RoundedCornerShape(14.dp), color = c.surface0,
+                        modifier = Modifier.fillMaxWidth().testTag("presetRow_${kind.name}"),
+                    ) {
+                        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(PresetTag.label(name), style = textStyle(17, weight = FontWeight.SemiBold), color = c.neutral100, modifier = Modifier.weight(1f))
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = c.neutral50)
+                        }
+                    }
+                }
+            }
             items(state.tags, key = { it.id }) { tag ->
                 if (editingId == tag.id) {
                     Surface(shape = RoundedCornerShape(14.dp), color = c.surface0, modifier = Modifier.fillMaxWidth()) {
