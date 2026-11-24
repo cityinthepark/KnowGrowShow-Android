@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import com.stoneofhope.stoneofhope.ui.effects.presetRow
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -135,7 +136,7 @@ fun NoteListCard(
     // Chip + verse pill + Answered leave no room on the title line: status icons move to the bottom row.
     val crowded = card.prayerRef != null && answered
     val hasBottomRow = card.threadCount > 0 || card.tagNames.isNotEmpty() || crowded
-    CardSurface(Modifier.testTag("noteRow_${note.id}")) {
+    CardSurface(Modifier.testTag("noteRow_${note.id}").presetRow(note.id)) {
         Column(Modifier.tapOrMenu(onOpen, onMenu).padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 6.dp)) {
             Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -256,7 +257,7 @@ private fun scriptureFill(c: AppColors) = c.noteTypeBibleVerse.copy(alpha = 0.06
 fun VerseAnchorCard(card: NoteCardUi, sectionDay: LocalDate?, onOpen: (() -> Unit)?, onMenu: () -> Unit) {
     val c = AppTheme.colors
     val note = card.note
-    CardSurface(Modifier.testTag("noteRow_${note.id}")) {
+    CardSurface(Modifier.testTag("noteRow_${note.id}").presetRow(note.id)) {
         Column(Modifier.tapOrMenu(onOpen, onMenu)) {
             Column(Modifier.fillMaxWidth().background(scriptureFill(c)).padding(horizontal = 16.dp, vertical = 12.dp)) {
                 ScriptureHeader(card.verseRef.orEmpty(), card.badge.source, cardTime(note.createdAt, sectionDay), note)

@@ -169,10 +169,16 @@ fun NoteActionsHost(
         Sub.Star -> StarDialog(onDismiss = state::close) { state.close(); act(NoteAction.Star(it)) }
         Sub.Tags -> {
             val effects = com.stoneofhope.stoneofhope.ui.effects.LocalTransformEffects.current
+            val presetEffects = com.stoneofhope.stoneofhope.ui.effects.LocalPresetEffects.current
             TagPickerSheet(
                 allTags, note.tagIds.toSet(), onAdd = { act(NoteAction.AddTag(it)) }, onRemove = { act(NoteAction.RemoveTag(it)) },
                 onDismiss = state::close, recommend = true,
-                onPresetsAdded = { kinds -> if (com.stoneofhope.stoneofhope.data.tag.PresetTag.Transform in kinds) effects?.playAfterSheet(note.id) },
+                onPresetsAdded = { kinds ->
+                    if (com.stoneofhope.stoneofhope.data.tag.PresetTag.Transform in kinds) effects?.playAfterSheet(note.id)
+                    // One effect at a time, as on iOS: the first of Trash, Milestone that was added.
+                    listOf(com.stoneofhope.stoneofhope.data.tag.PresetTag.Trash, com.stoneofhope.stoneofhope.data.tag.PresetTag.Milestone)
+                        .firstOrNull { it in kinds }?.let { presetEffects?.playAfterSheet(note.id, it) }
+                },
             )
         }
         Sub.Edit -> EditNoteSheet(note.content, onDismiss = state::close) { state.close(); act(NoteAction.Edit(it)) }

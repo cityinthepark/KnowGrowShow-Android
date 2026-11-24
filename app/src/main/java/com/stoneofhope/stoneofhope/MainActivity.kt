@@ -83,10 +83,24 @@ class MainActivity : ComponentActivity() {
                             onSettled = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
                         )
                     }
-                    CompositionLocalProvider(LocalTransformEffects provides effects) {
+                    val presetEffects = remember {
+                        com.stoneofhope.stoneofhope.ui.effects.PresetEffectController(
+                            scope, reduceMotion = { animationsOff(context) },
+                            haptic = { strength ->
+                                haptics.performHapticFeedback(
+                                    if (strength == com.stoneofhope.stoneofhope.ui.effects.PresetHaptic.Light) HapticFeedbackType.TextHandleMove else HapticFeedbackType.LongPress,
+                                )
+                            },
+                        )
+                    }
+                    CompositionLocalProvider(
+                        LocalTransformEffects provides effects,
+                        com.stoneofhope.stoneofhope.ui.effects.LocalPresetEffects provides presetEffects,
+                    ) {
                         Box(Modifier.fillMaxSize()) {
                             KnowGrowShowApp()
                             TransformEffectOverlay(effects)
+                            com.stoneofhope.stoneofhope.ui.effects.PresetEffectOverlay(presetEffects)
                         }
                     }
                 }
