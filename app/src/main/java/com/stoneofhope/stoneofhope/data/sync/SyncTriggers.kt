@@ -34,6 +34,7 @@ class SyncTriggers @Inject constructor(
     private val identity: SyncIdentity,
     private val cloudSync: CloudSync,
     private val subscription: SubscriptionService,
+    private val reconciler: com.stoneofhope.stoneofhope.data.subscription.SubscriptionReconciler,
     private val session: CryptoSession,
     private val network: NetworkMonitor,
     private val ops: LocalSyncOps,
@@ -58,6 +59,7 @@ class SyncTriggers @Inject constructor(
                     db.withTransaction { ops.refreshTodayLedgerForPinnedNotes(clock.instant(), ZoneId.systemDefault()) }
                     val uid = identity.currentAuthUid ?: return@launch
                     if (full) subscription.fullSyncWhenAllowed(uid) else cloudSync.autoSync(uid)
+                    reconcileSubscription(uid)
                 }
             }
 
@@ -94,6 +96,17 @@ class SyncTriggers @Inject constructor(
         if (uid == previous) return
         lastAuthUid = uid
         if (previous != null) session.lock(clearCache = true)
-        if (uid != null) scope.launch { subscription.fullSyncWhenAllowed(uid) }
+        if (uid != null) scope.launch { subscription.fullSyncWhenAllowed(uid); reconcileSubscription(uid) }
+    }
+
+    /** Never lets a billing hiccup get in the way of syncing. */
+    private suspend fun reconcileSubscription(uid: String) {
+        try {
+            reconciler.reconcile(uid)
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("SyncTriggers", "subscription reconcile failed", e)
+        }
     }
 }

@@ -39,6 +39,7 @@ abstract class SyncBindings {
     @Binds abstract fun syncIdentity(impl: FirebaseSyncIdentity): SyncIdentity
     @Binds abstract fun subscriptionSource(impl: FirestoreSubscriptionSource): SubscriptionSource
     @Binds abstract fun billingPort(impl: PlayBillingPort): BillingPort
+    @Binds abstract fun subscriptionReporter(impl: com.stoneofhope.stoneofhope.data.subscription.CallableSubscriptionReporter): com.stoneofhope.stoneofhope.data.subscription.SubscriptionReporter
     @Binds abstract fun networkMonitor(impl: ConnectivityNetworkMonitor): NetworkMonitor
 }
 
