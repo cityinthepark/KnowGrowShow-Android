@@ -6,7 +6,8 @@ import com.stoneofhope.stoneofhope.data.local.entity.NoteCommentEntity
 import com.stoneofhope.stoneofhope.data.local.entity.NoteEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.model.NoteVerseAnchor
-import com.stoneofhope.stoneofhope.data.model.isChapterNote
+import com.stoneofhope.stoneofhope.data.model.hasScripture
+import com.stoneofhope.stoneofhope.data.model.isPlaceholderVerseNote
 import com.stoneofhope.stoneofhope.data.model.isVerseAnchoredQuickNote
 import com.stoneofhope.stoneofhope.data.model.isVerseReflection
 import java.time.LocalDate
@@ -46,6 +47,23 @@ object NoteRelations {
     fun isHiddenFromTopLevel(note: NoteEntity, notes: List<NoteEntity>, zone: ZoneId): Boolean =
         note.isVerseAnchoredQuickNote && parentAnchor(note, notes, zone) != null
 
+    /**
+     * Left out of the feeds (note list, Moments, review): only a verse note without text that has an anchor.
+     * Notes with text are listed as themselves, next to the verse's anchor.
+     */
+    fun isHiddenFromFeed(note: NoteEntity, notes: List<NoteEntity>, zone: ZoneId): Boolean =
+        note.isPlaceholderVerseNote && isHiddenFromTopLevel(note, notes, zone)
+
+    /**
+     * What "Bible" shows and counts for one day: every verse anchor, plus each note or prayer with scripture
+     * whose verses have no anchor among [notes] (so a note saved together with its anchor counts once).
+     */
+    fun bibleEntries(notes: List<NoteEntity>): List<NoteEntity> {
+        fun verses(n: NoteEntity) = listOf(n.bookOrd, n.chapterOrd, n.verseStart, n.end())
+        val anchored = notes.filter { it.noteType == NoteType.BibleVerse }.mapTo(HashSet(), ::verses)
+        return notes.filter { it.noteType == NoteType.BibleVerse || (it.hasScripture && verses(it) !in anchored) }
+    }
+
     /** iOS `linkedReflectionNotes(for:)`: every reflection of the verse on any day, newest first; "·" / "." bodies are not reflections. */
     fun reflections(anchor: NoteEntity, notes: List<NoteEntity>, zone: ZoneId): List<NoteEntity> {
         if (anchor.noteType != NoteType.BibleVerse || anchor.bookOrd == null || anchor.chapterOrd == null || anchor.verseStart == null) {
@@ -56,20 +74,6 @@ object NoteRelations {
                 sameVerse(it, anchor) && !NoteVerseAnchor.isPlaceholderContent(it.content)
         }.sortedByDescending { it.createdAt }
     }
-
-    /**
-     * iOS `reflectionActivity`: a verse reflection counts as activity of its anchor on the day it was written,
-     * like a comment would — the anchor shows on that day although the reflection itself is not listed.
-     */
-    fun reflectionActivity(notes: List<NoteEntity>, zone: ZoneId): List<Pair<String, java.time.Instant>> =
-        notes.filter { it.isActive && it.isVerseReflection }.mapNotNull { r ->
-            parentAnchor(r, notes, zone)?.let { it.id to r.createdAt }
-        }
-
-    /** [reflectionActivity] inside [start, end) as comment-like rows, for the screens that count a day's activity through comments. */
-    fun reflectionActivityComments(notes: List<NoteEntity>, zone: ZoneId, start: java.time.Instant, end: java.time.Instant): List<NoteCommentEntity> =
-        reflectionActivity(notes, zone).filter { it.second >= start && it.second < end }
-            .map { (anchorId, at) -> NoteCommentEntity(id = "reflection-$anchorId-$at", noteId = anchorId, createdAt = at) }
 
     /**
      * iOS `isReflectionOnEarlierAnchor`: a verse reflection whose anchor (same verse, version and sermon / video)
@@ -140,10 +144,10 @@ class NoteFilterRules(private val data: NoteListData) {
         NoteFilter.AnsweredPrayer -> n.isAnswered == true
         NoteFilter.Pinned -> n.isPinned == true
         NoteFilter.Prayer -> n.noteType == NoteType.Prayer
-        NoteFilter.QuickNote -> n.noteType == NoteType.Note && !n.isChapterNote && !n.isVerseAnchoredQuickNote
-        NoteFilter.StudyNote -> n.noteType == NoteType.StudyNote
-        // "Bible" folds in chapter-anchored quick notes too.
-        NoteFilter.Bible -> n.noteType == NoteType.BibleVerse || n.isChapterNote
+        NoteFilter.QuickNote -> n.noteType == NoteType.Note && !n.isPlaceholderVerseNote
+        NoteFilter.StudyNote -> n.noteType == NoteType.StudyNote && !n.isPlaceholderVerseNote
+        // Candidates only: the lists then keep [NoteRelations.bibleEntries] of each day.
+        NoteFilter.Bible -> n.noteType == NoteType.BibleVerse || n.hasScripture
         NoteFilter.Image -> n.noteType == NoteType.Image
     }
 
@@ -166,10 +170,9 @@ object NoteListBuilder {
         fun localDay(note: NoteEntity) = note.createdAt.atZone(zone).toLocalDate()
         val includesPinnedToday = filter == NoteFilter.All && day == today
 
-        val topLevel = data.notes.filter { !NoteRelations.isHiddenFromTopLevel(it, data.notes, zone) }
+        val topLevel = data.notes.filter { !NoteRelations.isHiddenFromFeed(it, data.notes, zone) }
         val commentedThatDay = day?.let { d ->
-            data.comments.filter { it.createdAt.atZone(zone).toLocalDate() == d }.mapNotNull { it.noteId }.toSet() +
-                NoteRelations.reflectionActivity(data.notes, zone).filter { it.second.atZone(zone).toLocalDate() == d }.map { it.first }
+            data.comments.filter { it.createdAt.atZone(zone).toLocalDate() == d }.mapNotNull { it.noteId }.toSet()
         }
         val rules = NoteFilterRules(data)
         fun typeMatches(n: NoteEntity) = rules.typeMatches(n, filter)
@@ -195,7 +198,7 @@ object NoteListBuilder {
             if (includesPinnedToday && n.isPinned == true && localDay(n) != day) day!! else localDay(n)
 
         return filtered.groupBy(::groupingDay).toSortedMap(compareByDescending { it }).map { (d, notes) ->
-            NoteListSection(d, notes)
+            NoteListSection(d, if (filter == NoteFilter.Bible) NoteRelations.bibleEntries(notes) else notes)
         }
     }
 }

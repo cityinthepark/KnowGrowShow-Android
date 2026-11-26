@@ -18,3 +18,13 @@ val NoteEntity.isVerseAnchoredQuickNote: Boolean
 /** A verse-anchored quick note with real user text (belongs under its `.bibleVerse` row). */
 val NoteEntity.isVerseReflection: Boolean
     get() = isVerseAnchoredQuickNote && !NoteVerseAnchor.isPlaceholderContent(content)
+
+/** A verse-anchored quick note with no text of its own: it stands for the verse only, not for a note. */
+val NoteEntity.isPlaceholderVerseNote: Boolean get() = isVerseAnchoredQuickNote && !isVerseReflection
+
+/**
+ * A quick / study note or prayer that points at scripture (a chapter or verses). It is listed and counted
+ * as itself, carries an extra Bible icon, and also counts under "Bible".
+ */
+val NoteEntity.hasScripture: Boolean
+    get() = (isQuickNoteType || noteType == NoteType.Prayer) && bookOrd != null && chapterOrd != null

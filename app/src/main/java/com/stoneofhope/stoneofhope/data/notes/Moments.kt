@@ -43,32 +43,28 @@ object MomentsBuilder {
     private const val MAX_LINES = 4
 
     /**
-     * Notes created in [days] or commented in them, minus reflections that sit under an anchor, by the
+     * Notes created in [days] or commented in them, minus text-less verse notes that sit under an anchor, by the
      * type / tag menus. A note brought in only by a comment is listed on the day of its latest comment in
      * the window; iOS lists it under its creation day, outside the window (IOS_ISSUES I6).
      */
     fun build(data: NoteListData, filter: NoteFilter, tagName: String?, days: ClosedRange<LocalDate>, zone: ZoneId): List<MomentsSection> {
         fun day(instant: Instant) = instant.atZone(zone).toLocalDate()
         val rules = NoteFilterRules(data)
-        val latestComment: Map<String, Instant> = (
-            data.comments
-                .filter { it.deletedAt == null && !it.isDeleted && day(it.createdAt) in days }
-                .mapNotNull { c -> c.noteId?.let { it to c.createdAt } } +
-                // A verse reflection counts as its anchor's activity that day (iOS `reflectionActivity`).
-                NoteRelations.reflectionActivity(data.notes, zone).filter { day(it.second) in days }
-            )
+        val latestComment: Map<String, Instant> = data.comments
+            .filter { it.deletedAt == null && !it.isDeleted && day(it.createdAt) in days }
+            .mapNotNull { c -> c.noteId?.let { it to c.createdAt } }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, times) -> times.max() }
 
         return data.notes
-            .filter { !NoteRelations.isHiddenFromTopLevel(it, data.notes, zone) }
+            .filter { !NoteRelations.isHiddenFromFeed(it, data.notes, zone) }
             .mapNotNull { n ->
                 val at = if (day(n.createdAt) in days) n.createdAt else latestComment[n.id] ?: return@mapNotNull null
                 if (rules.typeMatches(n, filter) && rules.tagMatches(n, tagName)) n to at else null
             }
             .sortedByDescending { it.second }
             .groupBy({ day(it.second) }, { it.first })
-            .map { (d, notes) -> MomentsSection(d, notes) }
+            .map { (d, notes) -> MomentsSection(d, if (filter == NoteFilter.Bible) NoteRelations.bibleEntries(notes) else notes) }
     }
 
     /**

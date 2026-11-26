@@ -78,8 +78,8 @@ class TodayActivityTest {
         db.noteDao().upsertAll(
             listOf(
                 note(NoteType.Note),
-                note(NoteType.Note) { copy(bookOrd = 43, chapterOrd = 3) }, // chapter note → Bible
-                note(NoteType.Note) { copy(bookOrd = 43, chapterOrd = 3, verseStart = 16) }, // verse reflection → neither
+                note(NoteType.Note) { copy(bookOrd = 43, chapterOrd = 3) }, // chapter note → quick note and Bible
+                note(NoteType.Note) { copy(bookOrd = 43, chapterOrd = 3, verseStart = 16) }, // verse note → quick note and Bible
                 note(NoteType.StudyNote),
                 note(NoteType.BibleVerse) { copy(content = "·") },
                 note(NoteType.Prayer),
@@ -89,9 +89,9 @@ class TodayActivityTest {
             )
         )
         val a = activity()
-        assertEquals(1, a.count(TileKind.QuickNote))
+        assertEquals(3, a.count(TileKind.QuickNote))
         assertEquals(1, a.count(TileKind.StudyNote))
-        assertEquals(2, a.count(TileKind.Bible))
+        assertEquals(3, a.count(TileKind.Bible))
         assertEquals(2, a.count(TileKind.Prayer))
         assertEquals(1, a.count(TileKind.AnsweredPrayer))
         assertEquals(1, a.count(TileKind.Image))

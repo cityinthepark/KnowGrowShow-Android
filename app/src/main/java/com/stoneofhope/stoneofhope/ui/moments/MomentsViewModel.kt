@@ -102,7 +102,7 @@ class MomentsViewModel @Inject constructor(
                 val linkedSermon = note.sermonId != null && note.sermonId in data.activeSermonIds
                 MomentRowUi(
                     noteId = note.id,
-                    icon = NoteBadges.badge(note, linkedSermon).icon,
+                    icon = NoteBadges.badge(note, linkedSermon).icons,
                     source = NoteBadges.linkedSource(note, linkedSermon),
                     lines = MomentsBuilder.lines(
                         note, VerseDisplay.displayContent(note, selectedVersions, versesById),

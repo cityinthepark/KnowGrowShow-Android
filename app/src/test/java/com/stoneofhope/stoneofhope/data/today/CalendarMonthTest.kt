@@ -51,17 +51,16 @@ class CalendarMonthTest {
         val image = note(NoteType.Image, at(9))
         val marks = build(created = listOf(quick, study, chapterNote, anchor, answered, image))
         assertEquals(setOf(TileKind.QuickNote, TileKind.StudyNote), marks.getValue(month.atDay(3)).tiles)
-        assertEquals(setOf(TileKind.Bible), marks.getValue(month.atDay(5)).tiles)
+        assertEquals(setOf(TileKind.QuickNote, TileKind.Bible), marks.getValue(month.atDay(5)).tiles)
         assertEquals(setOf(TileKind.Bible), marks.getValue(month.atDay(6)).tiles)
         assertEquals(setOf(TileKind.Prayer, TileKind.AnsweredPrayer), marks.getValue(month.atDay(8)).tiles)
         assertEquals(setOf(TileKind.Image), marks.getValue(month.atDay(9)).tiles)
         assertNull("days with nothing are left out", marks[month.atDay(4)])
     }
 
-    /** I1: iOS marks a reflection (`.note` with a verse) as a quick note, but the summary has no such tile. */
-    @Test fun aReflectionDoesNotMakeAQuickNoteBar() {
+    @Test fun aVerseNoteMakesAQuickNoteBarAndABibleBar() {
         val reflection = note(NoteType.Note, at(12)) { copy(bookOrd = 43, chapterOrd = 3, verseStart = 16, verseEnd = 16) }
-        assertNull(build(created = listOf(reflection))[month.atDay(12)])
+        assertEquals(setOf(TileKind.QuickNote, TileKind.Bible), build(created = listOf(reflection)).getValue(month.atDay(12)).tiles)
     }
 
     @Test fun aCommentMarksItsDayAndAStarredCommentStars() {

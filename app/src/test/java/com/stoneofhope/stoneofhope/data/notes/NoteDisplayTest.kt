@@ -59,7 +59,7 @@ class NoteDisplayTest {
 
     @Test fun chapterNoteBadgeReadsChapterDotReference() {
         val chapterNote = note(NoteType.Note) { copy(bookOrd = 1, chapterOrd = 1, chapterKey = "CH:1:1", versionAbbr = "KJV") }
-        assertEquals(NoteBadge("✝️", NoteBadgeTitle.Chapter("Genesis 1"), NoteTint.BibleVerse), NoteBadges.badge(chapterNote, false))
+        assertEquals(NoteBadge("📝", NoteBadgeTitle.Chapter("Genesis 1"), NoteTint.Notes, scriptureMark = true), NoteBadges.badge(chapterNote, false))
     }
 
     @Test fun looseVerseNoteShowsItsVerse() {
@@ -69,7 +69,8 @@ class NoteDisplayTest {
 
     @Test fun otherBadges() {
         val prayer = note(NoteType.Prayer) { copy(bookOrd = 19, chapterOrd = 23, verseStart = 1, verseEnd = 1, refKey = "VS:19:23:1-1", versionAbbr = "KJV") }
-        assertEquals(NoteBadge("🌿", NoteBadgeTitle.Label(NoteLabel.Prayers), NoteTint.Prayer), NoteBadges.badge(prayer, false))
+        assertEquals(NoteBadge("🌿", NoteBadgeTitle.Label(NoteLabel.Prayers), NoteTint.Prayer, scriptureMark = true), NoteBadges.badge(prayer, false))
+        assertEquals("🌿 ✝️", NoteBadges.badge(prayer, false).icons)
         assertEquals(NoteBadge("📝", NoteBadgeTitle.Label(NoteLabel.QuickNote), NoteTint.Notes), NoteBadges.badge(note(NoteType.Note), false))
         assertEquals(NoteBadge("📖", NoteBadgeTitle.Label(NoteLabel.SermonNote), NoteTint.Sermon, source = LinkedSource("s", null, t)), NoteBadges.badge(note(NoteType.Note) { copy(sermonId = "s") }, true))
         assertEquals(NoteBadge("▶️", NoteBadgeTitle.Label(NoteLabel.YouTubeVideo), NoteTint.Video, source = LinkedSource(null, "v", t)), NoteBadges.badge(note(NoteType.Note) { copy(youtubeID = "v") }, false))

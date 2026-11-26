@@ -191,7 +191,7 @@ private fun Header(page: ReviewPage) {
     val note = page.card.note
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(page.card.badge.icon, style = textStyle(16))
+            Text(page.card.badge.icons, style = textStyle(16))
             Text(page.card.badge.label(), style = textStyle(17, weight = FontWeight.Bold), color = Color.White, maxLines = 1)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

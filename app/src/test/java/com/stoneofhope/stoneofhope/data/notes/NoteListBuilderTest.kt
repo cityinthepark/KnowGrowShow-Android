@@ -73,23 +73,26 @@ class NoteListBuilderTest {
         assertEquals(emptyList<String>(), build(listOf(pinnedOld), NoteFilter.All, day = yesterday).ids())
     }
 
-    @Test fun quickNoteExcludesChapterAndVerseNotesBibleIncludesAnchorsAndChapterNotes() {
+    @Test fun scriptureNotesListUnderTheirOwnTypeAndUnderBible() {
         val plain = note(NoteType.Note, at(today, 9))
         val chapterNote = note(NoteType.Note, at(today, 10)) { copy(bookOrd = 1, chapterOrd = 1) }
         val a = anchor(at(today, 11), 16)
+        val withAnchor = reflection(at(today, 11, 1), 16)
         val loose = reflection(at(today, 12), 20)
-        val all = listOf(plain, chapterNote, a, loose)
-        assertEquals(listOf(plain.id), build(all, NoteFilter.QuickNote).ids())
-        assertEquals(setOf(chapterNote.id, a.id), build(all, NoteFilter.Bible).ids().toSet())
+        val prayer = note(NoteType.Prayer, at(today, 13)) { copy(bookOrd = 19, chapterOrd = 23) }
+        val all = listOf(plain, chapterNote, a, withAnchor, loose, prayer)
+        assertEquals(setOf(plain.id, chapterNote.id, withAnchor.id, loose.id), build(all, NoteFilter.QuickNote).ids().toSet())
+        assertEquals(listOf(prayer.id), build(all, NoteFilter.Prayer).ids())
+        // The note saved with its anchor is counted once, as the anchor.
+        assertEquals(setOf(chapterNote.id, a.id, loose.id, prayer.id), build(all, NoteFilter.Bible).ids().toSet())
     }
 
-    @Test fun reflectionsWithAnAnchorAreHiddenWhicheverDayTheAnchorWasSaved() {
+    @Test fun onlyTextlessVerseNotesWithAnAnchorAreHidden() {
         val a = anchor(at(today, 9), 16)
-        val r1 = reflection(at(today, 9, 1), 16)
-        val onAnotherDay = reflection(at(yesterday, 9), 16) // iOS a02cd6b/f056f43: the anchor may be from any day
-        val otherVerse = reflection(at(today, 9, 2), 17)     // no anchor on that verse → stays a loose row
-        val sections = build(listOf(a, r1, onAnotherDay, otherVerse), NoteFilter.All, day = null)
-        assertEquals(listOf(a.id, otherVerse.id).toSet(), sections.ids().toSet())
+        val written = reflection(at(today, 9, 1), 16)
+        val dot = reflection(at(today, 9, 2), 16, ".")
+        val sections = build(listOf(a, written, dot), NoteFilter.All, day = null)
+        assertEquals(setOf(a.id, written.id), sections.ids().toSet())
     }
 
     /** iOS `parentBibleVerseAnchor`: the newest anchor already there on the reflection's day, else the oldest that came later. */
@@ -104,13 +107,10 @@ class NoteListBuilderTest {
         assertEquals("only later anchors exist: the oldest of them", old.id, NoteRelations.parentAnchor(beforeAll, all + beforeAll, zone)?.id)
     }
 
-    /** iOS `reflectionActivity`: writing a reflection puts its anchor on that day, like a comment. */
-    @Test fun aReflectionCountsAsItsAnchorsActivityThatDay() {
+    @Test fun aReflectionIsListedItselfAndDoesNotMoveItsAnchorToThatDay() {
         val a = anchor(at(today.minusDays(5), 9), 16)
         val r = reflection(at(today, 9), 16)
-        val onToday = build(listOf(a, r), NoteFilter.All, day = today)
-        assertEquals("the anchor shows today, the reflection itself does not", listOf(a.id), onToday.ids())
-        assertTrue("and not on a day nothing was written", build(listOf(a, r), NoteFilter.All, day = yesterday).isEmpty())
+        assertEquals(listOf(r.id), build(listOf(a, r), NoteFilter.All, day = today).ids())
     }
 
     /** iOS `compactTimelineSummary`: an anchor counts reflections as notes, and once it has comments of its own, both as comments. */
@@ -124,11 +124,11 @@ class NoteListBuilderTest {
     }
 
     /** IOS_ISSUES F3: an anchor without verseEnd still owns its reflections. */
-    @Test fun anchorWithoutVerseEndStillHidesItsReflection() {
+    @Test fun anchorWithoutVerseEndStillOwnsItsReflection() {
         val a = anchor(at(today, 9), 16, verseEnd = null)
         val r = reflection(at(today, 10), 16)
-        assertEquals(listOf(a.id), build(listOf(a, r), NoteFilter.All).ids())
         assertEquals(listOf(r.id), NoteRelations.reflections(a, listOf(a, r), zone).map { it.id })
+        assertEquals(listOf(a.id), build(listOf(a, r), NoteFilter.Bible).ids())
     }
 
     /** iOS `3175662` reverted the verse grouping: loose notes on one verse are separate rows, newest first. */

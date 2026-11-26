@@ -73,7 +73,7 @@ class MomentsTest {
         assertTrue(build(listOf(old), listOf(comment(old.id, at(today, 9)) { copy(deletedAt = at(today, 10)) })).isEmpty())
     }
 
-    @Test fun reflectionsUnderAnAnchorAreNotRowsOfTheirOwn() {
+    @Test fun reflectionsAreRowsOfTheirOwnBesideTheAnchor() {
         val anchor = note(NoteType.BibleVerse, at(today, 9), NoteVerseAnchor.PLACEHOLDER) {
             copy(bookOrd = 43, chapterOrd = 3, verseStart = 16, verseEnd = 16, versionAbbr = "KJV")
         }
@@ -83,7 +83,7 @@ class MomentsTest {
         val loose = note(NoteType.Note, at(today, 9), "web note") {
             copy(bookOrd = 1, chapterOrd = 1, verseStart = 1, verseEnd = 1, versionAbbr = "KJV")
         }
-        assertEquals(setOf(anchor.id, loose.id), build(listOf(anchor, reflection, loose)).ids().toSet())
+        assertEquals(setOf(anchor.id, reflection.id, loose.id), build(listOf(anchor, reflection, loose)).ids().toSet())
     }
 
     @Test fun typeAndTagMenusUseTheNoteListRules() {
@@ -95,7 +95,7 @@ class MomentsTest {
         val notes = listOf(prayer, quick, chapterNote, starredByComment)
         val tags = mapOf("t1" to "Family", "t2" to "Hope")
         assertEquals(listOf(prayer.id), build(notes, comments, NoteFilter.Prayer, tags = tags).ids())
-        assertEquals(listOf(starredByComment.id, quick.id), build(notes, comments, NoteFilter.QuickNote, tags = tags).ids())
+        assertEquals(listOf(starredByComment.id, chapterNote.id, quick.id), build(notes, comments, NoteFilter.QuickNote, tags = tags).ids())
         assertEquals(listOf(chapterNote.id), build(notes, comments, NoteFilter.Bible, tags = tags).ids())
         assertEquals(listOf(starredByComment.id), build(notes, comments, NoteFilter.Starred, tags = tags).ids())
         assertEquals(listOf(prayer.id), build(notes, comments, tag = "Family", tags = tags).ids())

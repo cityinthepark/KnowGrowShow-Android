@@ -64,10 +64,7 @@ class TodayRepository @Inject constructor(
             if (isToday) noteDao.observePinned() else flowOf(emptyList()),
             noteDao.observeForMoments(start, end),
         ) { created, c, commentedNotes, pinned, all ->
-            // A verse reflection counts as its anchor's activity that day, like a comment would (iOS `reflectionActivity`).
-            val viaReflections = NoteRelations.reflectionActivityComments(all, zone, start, end)
-            val anchorIds = viaReflections.mapNotNull { it.noteId }.toSet()
-            NoteInputs(created, c + viaReflections, (commentedNotes + all.filter { it.id in anchorIds }).distinctBy { it.id }, pinned, all)
+            NoteInputs(created, c, commentedNotes, pinned, all)
         }
 
         // iOS `getSermons(on:)` / `getYouTubeVideos(on:)`: the day's own, plus older ones the user wrote a note in
@@ -127,9 +124,7 @@ class TodayRepository @Inject constructor(
         }
         val pinned = if (YearMonth.from(today) == month) noteDao.observePinned() else flowOf(emptyList())
         val notes = combine(noteDao.observeCreatedBetween(start, end), comments, commented, pinned, noteDao.observeForMoments(start, end)) { n, c, cn, p, all ->
-            val viaReflections = NoteRelations.reflectionActivityComments(all, zone, start, end)
-            val anchorIds = viaReflections.mapNotNull { it.noteId }.toSet()
-            NoteInputs(n, c + viaReflections, (cn + all.filter { it.id in anchorIds }).distinctBy { it.id }, p, all)
+            NoteInputs(n, c, cn, p, all)
         }
         val sermons = db.sermonDao().observePreachedBetween(
             month.atDay(1).format(DateTimeFormatter.BASIC_ISO_DATE),

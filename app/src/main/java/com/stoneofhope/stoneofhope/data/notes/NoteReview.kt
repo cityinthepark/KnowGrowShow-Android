@@ -17,14 +17,13 @@ object NoteReview {
      * anchor's page). Oldest first. [notes] and [comments] are the active rows.
      */
     fun notes(day: LocalDate, today: LocalDate, notes: List<NoteEntity>, comments: List<NoteCommentEntity>, zone: ZoneId): List<NoteEntity> {
-        val commentedIds = comments.filter { it.createdAt.atZone(zone).toLocalDate() == day }.mapNotNull { it.noteId }.toSet() +
-            NoteRelations.reflectionActivity(notes, zone).filter { it.second.atZone(zone).toLocalDate() == day }.map { it.first }
+        val commentedIds = comments.filter { it.createdAt.atZone(zone).toLocalDate() == day }.mapNotNull { it.noteId }.toSet()
         val ofDay = notes.filter { n ->
             n.noteType in types && (n.createdAt.atZone(zone).toLocalDate() == day || n.id in commentedIds)
         }
         val pinned = if (day == today) notes.filter { it.isPinned == true && ofDay.none { d -> d.id == it.id } } else emptyList()
         return (ofDay + pinned)
-            .filterNot { NoteRelations.isHiddenFromTopLevel(it, notes, zone) }
+            .filterNot { NoteRelations.isHiddenFromFeed(it, notes, zone) }
             .sortedBy { it.createdAt }
     }
 }

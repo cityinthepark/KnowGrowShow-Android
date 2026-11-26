@@ -47,11 +47,11 @@ class NoteReviewTest {
         assertEquals(emptyList<String>(), NoteReview.notes(yesterday, today, listOf(todays, pinned), emptyList(), zone).map { it.id })
     }
 
-    @Test fun reflectionsStayUnderTheirAnchor() {
+    @Test fun reflectionsAreReviewedBesideTheirAnchor() {
         val anchor = note("anchor", NoteType.BibleVerse, hour = 8) {
             copy(content = NoteVerseAnchor.PLACEHOLDER, bookOrd = 43, chapterOrd = 3, verseStart = 16, verseEnd = 16, versionAbbr = "KJV")
         }
         val reflection = note("reflection", NoteType.Note, hour = 9) { copy(bookOrd = 43, chapterOrd = 3, verseStart = 16, verseEnd = 16, versionAbbr = "KJV") }
-        assertEquals(listOf("anchor"), NoteReview.notes(today, today, listOf(anchor, reflection), emptyList(), zone).map { it.id })
+        assertEquals(listOf("anchor", "reflection"), NoteReview.notes(today, today, listOf(anchor, reflection), emptyList(), zone).map { it.id })
     }
 }

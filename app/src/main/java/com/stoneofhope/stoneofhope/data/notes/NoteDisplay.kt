@@ -11,6 +11,7 @@ import com.stoneofhope.stoneofhope.data.local.entity.NoteEntity
 import com.stoneofhope.stoneofhope.data.local.entity.UserVerseEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.model.NoteVerseAnchor
+import com.stoneofhope.stoneofhope.data.model.hasScripture
 import com.stoneofhope.stoneofhope.data.model.isChapterNote
 import com.stoneofhope.stoneofhope.data.model.isVerseAnchoredQuickNote
 
@@ -100,9 +101,14 @@ data class NoteBadge(
     val sermonMark: Boolean = false,
     /** Set when the note is linked to a live sermon or a video: tapping the label opens it. */
     val source: LinkedSource? = null,
+    /** A Bible icon beside the type icon: a note or prayer with scripture. */
+    val scriptureMark: Boolean = false,
 ) {
     /** iOS `isDefaultBadgeShown`: a plain type chip is itself the sermon / video label; verse and chapter chips get a small icon beside them. */
     val chipIsSource: Boolean get() = source != null && title is NoteBadgeTitle.Label
+
+    /** The type icon, followed by the Bible icon for a note or prayer with scripture. */
+    val icons: String get() = if (scriptureMark) "$icon ${NoteBadges.BIBLE_ICON}" else icon
 }
 
 object NoteBadges {
@@ -134,7 +140,8 @@ object NoteBadges {
     }
 
     /** iOS `NoteHeaderBadgeView.body` + `headerBadgeIconContent` / `headerBadgeTitle` / `headerBadgeIconTint`. */
-    fun badge(note: NoteEntity, hasLinkedSermon: Boolean): NoteBadge = withSource(plainBadge(note, hasLinkedSermon), linkedSource(note, hasLinkedSermon))
+    fun badge(note: NoteEntity, hasLinkedSermon: Boolean): NoteBadge =
+        withSource(plainBadge(note, hasLinkedSermon), linkedSource(note, hasLinkedSermon)).copy(scriptureMark = note.hasScripture)
 
     /** iOS `Note.hasLinkedSource`: a live sermon, or any video id. */
     fun linkedSource(note: NoteEntity, hasLinkedSermon: Boolean): LinkedSource? = when {
@@ -153,10 +160,10 @@ object NoteBadges {
         }
         if (note.noteType != NoteType.Prayer && !note.showsBibleRefInHeaderBadge) {
             note.anchoredVerseRef?.takeIf { it.isNotEmpty() }?.let {
-                return NoteBadge(BIBLE_ICON, NoteBadgeTitle.Reference(it), tint)
+                return NoteBadge(typeIcon(note.noteType), NoteBadgeTitle.Reference(it), tint)
             }
             note.chapterRef?.takeIf { it.isNotEmpty() }?.let {
-                return NoteBadge(BIBLE_ICON, NoteBadgeTitle.Chapter(it), tint)
+                return NoteBadge(typeIcon(note.noteType), NoteBadgeTitle.Chapter(it), tint)
             }
         }
         return NoteBadge(icon(note), title(note), tint)
@@ -198,7 +205,6 @@ object NoteBadges {
         note.sermonId != null -> NoteTint.Sermon
         note.youtubeID != null -> NoteTint.Video
         note.noteType == NoteType.BibleVerse || (note.noteType == NoteType.FlashCard && note.bibleVerseRef != null) -> NoteTint.BibleVerse
-        note.noteType != NoteType.Prayer && !note.showsBibleRefInHeaderBadge && !note.chapterRef.isNullOrEmpty() -> NoteTint.BibleVerse
         else -> typeTint(note.noteType)
     }
 }

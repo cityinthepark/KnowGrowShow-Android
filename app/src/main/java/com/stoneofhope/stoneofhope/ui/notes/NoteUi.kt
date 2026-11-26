@@ -152,7 +152,7 @@ fun TypeChip(badge: NoteBadge, modifier: Modifier = Modifier, size: Int = 12, te
     val open = rememberOpenSource(badge.source)
     val tappable = if (open != null && badge.chipIsSource) modifier.clickable(onClick = open) else modifier
     Pill(pair.background, tappable) {
-        Text("${badge.icon} ${text ?: badge.label()}", style = textStyle(size, weight = FontWeight.Bold), color = pair.foreground, maxLines = 1)
+        Text("${badge.icons} ${text ?: badge.label()}", style = textStyle(size, weight = FontWeight.Bold), color = pair.foreground, maxLines = 1)
         val source = badge.source
         if (source != null && !badge.chipIsSource) {
             Text(" " + source.icon, style = textStyle(size), modifier = if (open != null) Modifier.clickable(onClick = open) else Modifier)

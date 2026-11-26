@@ -8,7 +8,8 @@ import com.stoneofhope.stoneofhope.data.local.entity.TagEntity
 import com.stoneofhope.stoneofhope.data.local.entity.YouTubeVideoEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.model.isChapterNote
-import com.stoneofhope.stoneofhope.data.model.isVerseAnchoredQuickNote
+import com.stoneofhope.stoneofhope.data.model.isPlaceholderVerseNote
+import com.stoneofhope.stoneofhope.data.notes.NoteRelations
 
 /** One day's activity on the Today tab (iOS `TodayActivityBuilder.build`). */
 data class TodayActivity(
@@ -85,12 +86,10 @@ object TodayActivityBuilder {
         val dayNotes = (createdThatDay + commentedNotes.filter { it.id !in createdIds }).distinctBy { it.id }
         fun ofType(type: NoteType) = dayNotes.filter { it.noteType == type }
 
-        val noteTypeNotes = ofType(NoteType.Note)
-        val studyNoteCount = ofType(NoteType.StudyNote).size
-        val chapterNoteCount = noteTypeNotes.count { it.isChapterNote }
-        val quickNoteCount = noteTypeNotes.count { !it.isChapterNote && !it.isVerseAnchoredQuickNote }
-        // "Bible" shows verse notes and chapter notes together, so its count includes both.
-        val bibleCount = ofType(NoteType.BibleVerse).size + chapterNoteCount
+        val quickNoteCount = ofType(NoteType.Note).count { !it.isPlaceholderVerseNote }
+        val studyNoteCount = ofType(NoteType.StudyNote).count { !it.isPlaceholderVerseNote }
+        // Notes and prayers with scripture count under "Bible" as well as under their own tile.
+        val bibleCount = NoteRelations.bibleEntries(dayNotes).size
         val imageCount = ofType(NoteType.Image).size
         val prayers = ofType(NoteType.Prayer)
         // Same as iOS: prayers of the day that are answered (by creation day, not `answeredAt`).
