@@ -1,15 +1,12 @@
 package com.stoneofhope.stoneofhope.data.subscription
 
 import android.app.Activity
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.GoogleAuthProvider
-import com.stoneofhope.stoneofhope.data.account.AccountDeleter
 import com.stoneofhope.stoneofhope.data.account.AuthPort
-import com.stoneofhope.stoneofhope.data.account.DeletionAuth
-import com.stoneofhope.stoneofhope.data.settings.OnboardingPreferences
+import com.stoneofhope.stoneofhope.data.account.SocialSignInException
+import com.stoneofhope.stoneofhope.data.sync.CloudAccountFlags
 import com.stoneofhope.stoneofhope.data.sync.FakeKeyVault
 import com.stoneofhope.stoneofhope.data.sync.FakeRemoteStore
 import com.stoneofhope.stoneofhope.data.sync.TestDevice
@@ -23,7 +20,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,8 +27,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 
 /**
- * "Subscribe" for someone without an account: sign in (creating the account), pay, and take the account
- * away again only when the payment certainly did not happen.
+ * "Subscribe" (iOS `SubscribeFlowTests`): sign in when signed out, pay unless already subscribed, and sign
+ * out again only an account this flow signed in, only when nothing was certainly bought.
  */
 @RunWith(AndroidJUnit4::class)
 class SubscribeFlowTest {
@@ -51,24 +47,10 @@ class SubscribeFlowTest {
         override fun setExternalPurchaseListener(listener: (StorePurchase) -> Unit) = Unit
     }
 
-    /** Firebase sign-in: always lands on [uid]; [createsAccount] says whether that account is brand new. */
-    private class FakeAuthPort(val device: TestDevice, val uid: String, var createsAccount: Boolean) : AuthPort {
-        var signIns = 0
+    private class FakeAuthPort(val device: TestDevice, val uid: String) : AuthPort {
         override val hasCurrentUser get() = device.identity.uid != null
-        override suspend fun signIn(credential: AuthCredential): Boolean { signIns++; device.identity.uid = uid; return createsAccount }
+        override suspend fun signIn(credential: AuthCredential): Boolean { device.identity.uid = uid; return true }
         override suspend fun link(credential: AuthCredential) = Unit
-    }
-
-    private class FakeDeletionAuth(val device: TestDevice) : DeletionAuth {
-        var deletes = 0
-        override val currentUid: String? get() = device.identity.sessionUid
-        override suspend fun reauthenticate(credential: AuthCredential) = DeletionAuth.AuthStep.Ok
-        override suspend fun signIn(credential: AuthCredential): String = error("not used")
-        override suspend fun deleteUser(): DeletionAuth.AuthStep {
-            deletes++
-            device.identity.uid = null
-            return DeletionAuth.AuthStep.Ok
-        }
     }
 
     private val remote = FakeRemoteStore()
@@ -78,99 +60,129 @@ class SubscribeFlowTest {
     private val clock = Clock.fixed(Instant.parse("2026-11-22T00:00:00Z"), ZoneOffset.UTC)
     private val active = SubscriptionState(SubscriptionState.Status.Active, expiresAt = Instant.parse("2026-12-20T00:00:00Z"), willRenew = true, store = "google_play")
     private val device = TestDevice("a", remote, FakeKeyVault())
-    private val auth = FakeAuthPort(device, "new-uid", createsAccount = true)
-    private val deletion = FakeDeletionAuth(device)
-    private var credentialAsked = 0
+    private var signIns = 0
 
     init {
-        device.identity.uid = null // the test device starts signed in; the person here has no account yet
-        device.account.authPort = auth
+        device.identity.uid = null // the test device starts signed in; the person here is not
+        device.account.authPort = FakeAuthPort(device, "new-uid")
     }
 
     @After fun tearDown() = device.close()
 
-    private fun flow(): SubscribeFlow {
-        val context: Context = ApplicationProvider.getApplicationContext()
-        val onboarding = OnboardingPreferences(context.getSharedPreferences("onboarding_subscribe_flow", Context.MODE_PRIVATE).also { it.edit().clear().commit() }, device.flags)
-        val deleter = AccountDeleter(deletion, device.flags, device.cloudSync, device.session, remote, remote.images, device.network, device.identity, device.state, device.db, onboarding)
+    private suspend fun run(
+        kind: SubscribeFlow.Kind = SubscribeFlow.Kind.Purchase,
+        signIn: suspend () -> Unit = { device.account.linkOrSignIn(credential) },
+    ): SubscribeFlow.Outcome {
         val store = SubscriptionStore(billing, device.subscriptions, device.identity, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)).also { it.pollDelayMs = 0 }
-        return SubscribeFlow(device.account, store, device.subscriptions, deleter, device.identity, clock)
+        return SubscribeFlow(device.account, store, device.subscriptions, device.identity, clock)
+            .run(activity, kind) { signIns++; signIn() }
     }
 
-    private suspend fun run(flow: SubscribeFlow = flow()) = flow.run(activity) { credentialAsked++; credential }
-
-    @Test fun aNewAccountThatPaysStaysAndIsCreditedByTheBackend() = runTest {
-        billing.outcome = PurchaseOutcome.Purchased(StorePurchase("tok", isPending = false, acknowledged = false))
-        remote.subscription.doc = active
-        assertEquals(SubscribeFlow.Result.Subscribed, run())
-        assertEquals("the payment carries the new account's uid", listOf("new-uid"), billing.accountIds)
-        assertEquals(0, deletion.deletes)
-        assertEquals("new-uid", device.identity.uid)
-    }
-
-    @Test fun cancellingThePaymentRemovesTheAccountThisCallCreated() = runTest {
-        billing.outcome = PurchaseOutcome.Cancelled
-        assertEquals(SubscribeFlow.Result.Declined(accountRemoved = true), run())
-        assertEquals(1, deletion.deletes)
+    private fun assertSignedOut() {
         assertNull(device.identity.uid)
-    }
-
-    @Test fun aRefusedPaymentOfAnAccountThatOwnsNothingRemovesTheAccount() = runTest {
-        billing.outcome = PurchaseOutcome.Failed
-        assertEquals(SubscribeFlow.Result.Declined(accountRemoved = true), run())
-        assertEquals(1, deletion.deletes)
-    }
-
-    @Test fun aFailureWhileGooglePlayAlreadyHoldsAPurchaseKeepsTheAccount() = runTest {
-        billing.outcome = PurchaseOutcome.Failed
-        billing.owned = listOf(StorePurchase("tok", isPending = false, acknowledged = true))
-        assertEquals(SubscribeFlow.Result.InProgress, run())
-        assertEquals(0, deletion.deletes)
-        assertEquals("new-uid", device.identity.uid)
-    }
-
-    @Test fun aPaymentWaitingForApprovalKeepsTheAccount() = runTest {
-        billing.outcome = PurchaseOutcome.Pending
-        assertEquals(SubscribeFlow.Result.InProgress, run())
-        assertEquals(0, deletion.deletes)
-    }
-
-    @Test fun paidButNotYetActiveKeepsTheAccountSoTheBackendCanCreditIt() = runTest {
-        billing.outcome = PurchaseOutcome.Purchased(StorePurchase("tok", isPending = false, acknowledged = false))
-        // The backend has not written the document within the polling time.
-        assertEquals(SubscribeFlow.Result.InProgress, run())
-        assertEquals(0, deletion.deletes)
-        assertEquals("new-uid", device.identity.uid)
-    }
-
-    @Test fun anExistingAccountIsNeverDeletedWhenThePaymentIsCancelled() = runTest {
-        auth.createsAccount = false
-        billing.outcome = PurchaseOutcome.Cancelled
-        assertEquals(SubscribeFlow.Result.Declined(accountRemoved = false), run())
-        assertEquals(0, deletion.deletes)
-        assertEquals("new-uid", device.identity.uid)
-    }
-
-    @Test fun anExistingActiveSubscriberJustSignsIn() = runTest {
-        auth.createsAccount = false
-        remote.subscription.doc = active
-        assertEquals(SubscribeFlow.Result.SignedIn, run())
-        assertTrue("no payment sheet", billing.accountIds.isEmpty())
-    }
-
-    @Test fun withoutAProductNothingIsSignedInOrCreated() = runTest {
-        billing.product = null
-        assertEquals(SubscribeFlow.Result.NotAvailable, run())
-        assertEquals("the Google account picker is not even shown", 0, credentialAsked)
-        assertEquals(0, auth.signIns)
         assertFalse(device.flags.hasLinkedCloudAccount)
     }
 
-    @Test fun ifTheNewAccountCannotBeRemovedItStaysAndTheUserIsToldSo() = runTest {
+    private fun paid() = PurchaseOutcome.Purchased(StorePurchase("tok", isPending = false, acknowledged = false))
+
+    @Test fun payingStaysSignedInAndCarriesTheUid() = runTest {
+        billing.outcome = paid()
+        // The backend writes the document once Google's notification arrives.
+        remote.subscription.onRead = { if (it == 2) remote.subscription.doc = active }
+        assertEquals(SubscribeFlow.Outcome.Subscribed, run())
+        assertEquals(listOf("new-uid"), billing.accountIds)
+        assertEquals("new-uid", device.identity.uid)
+    }
+
+    @Test fun anAccountAlreadySubscribedSeesNoPaymentSheet() = runTest {
+        remote.subscription.doc = active
+        assertEquals(SubscribeFlow.Outcome.Subscribed, run())
+        assertTrue(billing.accountIds.isEmpty())
+        assertEquals("new-uid", device.identity.uid)
+    }
+
+    @Test fun closingTheSignInSaysNothing() = runTest {
+        val outcome = run(signIn = { throw SocialSignInException(SocialSignInException.Kind.Cancelled) })
+        assertEquals(SubscribeFlow.Outcome.SignInCancelled, outcome)
+        assertTrue(billing.accountIds.isEmpty())
+        assertSignedOut()
+    }
+
+    @Test fun aFailedSignInIsReported() = runTest {
+        assertEquals(SubscribeFlow.Outcome.SignInFailed, run(signIn = { error("offline") }))
+        assertTrue(billing.accountIds.isEmpty())
+        assertSignedOut()
+    }
+
+    @Test fun cancellingThePaymentSignsOutAgain() = runTest {
         billing.outcome = PurchaseOutcome.Cancelled
-        device.network.isOnline.value = false
-        assertEquals(SubscribeFlow.Result.Declined(accountRemoved = false), run())
-        assertEquals(0, deletion.deletes)
-        assertNotNull(device.identity.uid)
+        assertEquals(SubscribeFlow.Outcome.NotCompleted, run())
+        assertSignedOut()
+    }
+
+    @Test fun aRefusedPaymentWithNothingOwnedSignsOutAgain() = runTest {
+        billing.outcome = PurchaseOutcome.Failed
+        assertEquals(SubscribeFlow.Outcome.Unavailable, run())
+        assertSignedOut()
+    }
+
+    @Test fun withoutAProductItSignsOutAgain() = runTest {
+        billing.product = null
+        assertEquals(SubscribeFlow.Outcome.Unavailable, run())
+        assertSignedOut()
+    }
+
+    @Test fun anUnreadableSubscriptionNeverOpensThePaymentSheet() = runTest {
+        remote.subscription.unreachable = true
+        assertEquals(SubscribeFlow.Outcome.Unavailable, run())
+        assertTrue(billing.accountIds.isEmpty())
+        assertSignedOut()
+    }
+
+    @Test fun aFailureWhileGooglePlayHoldsAPurchaseStaysSignedIn() = runTest {
+        billing.outcome = PurchaseOutcome.Failed
+        billing.owned = listOf(StorePurchase("tok", isPending = false, acknowledged = true))
+        assertEquals(SubscribeFlow.Outcome.Activating, run())
+        assertEquals("new-uid", device.identity.uid)
+    }
+
+    @Test fun waitingForApprovalStaysSignedIn() = runTest {
+        billing.outcome = PurchaseOutcome.Pending
+        assertEquals(SubscribeFlow.Outcome.Pending, run())
+        assertEquals("new-uid", device.identity.uid)
+    }
+
+    @Test fun paidButNotYetActiveStaysSignedIn() = runTest {
+        billing.outcome = paid()
+        assertEquals(SubscribeFlow.Outcome.Activating, run())
+        assertEquals("new-uid", device.identity.uid)
+    }
+
+    @Test fun someoneAlreadySignedInIsNeverSignedOut() = runTest {
+        device.identity.uid = "old-uid"
+        billing.outcome = PurchaseOutcome.Cancelled
+        assertEquals(SubscribeFlow.Outcome.NotCompleted, run())
+        assertEquals("no chooser for them", 0, signIns)
+        assertEquals("old-uid", device.identity.uid)
+    }
+
+    @Test fun nothingToRestoreSignsOutAgain() = runTest {
+        assertEquals(SubscribeFlow.Outcome.NothingToRestore, run(SubscribeFlow.Kind.Restore))
+        assertTrue("restoring never sells", billing.accountIds.isEmpty())
+        assertSignedOut()
+    }
+
+    @Test fun restoringAnOwnedSubscriptionStaysSignedIn() = runTest {
+        billing.owned = listOf(StorePurchase("tok", isPending = false, acknowledged = false))
+        remote.subscription.onRead = { if (it == 2) remote.subscription.doc = active }
+        assertEquals(SubscribeFlow.Outcome.Subscribed, run(SubscribeFlow.Kind.Restore))
+        assertEquals("new-uid", device.identity.uid)
+    }
+
+    @Test fun signingInWithoutPayingUploadsNothing() = runTest {
+        billing.outcome = PurchaseOutcome.Cancelled
+        run()
+        assertEquals(0, remote.commits.get())
+        assertEquals("signed out cleanly", null as CloudAccountFlags.SyncPauseReason?, device.flags.syncPauseReason)
     }
 }

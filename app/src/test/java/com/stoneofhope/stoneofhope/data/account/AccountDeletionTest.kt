@@ -12,6 +12,8 @@ import com.stoneofhope.stoneofhope.data.local.entity.TagEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.remote.wire.FirestoreSchema
 import com.stoneofhope.stoneofhope.data.settings.OnboardingPreferences
+import com.stoneofhope.stoneofhope.data.subscription.SubscribedAccount
+import com.stoneofhope.stoneofhope.data.subscription.SubscribedAccountMemory
 import com.stoneofhope.stoneofhope.data.sync.CloudAccountFlags
 import com.stoneofhope.stoneofhope.data.sync.FakeKeyVault
 import com.stoneofhope.stoneofhope.data.sync.FakeRemoteStore
@@ -62,7 +64,7 @@ class AccountDeletionTest {
         }
     }
 
-    private class Setup(val device: TestDevice, val auth: FakeAuth, val onboarding: OnboardingPreferences, val deleter: AccountDeleter)
+    private class Setup(val device: TestDevice, val auth: FakeAuth, val onboarding: OnboardingPreferences, val deleter: AccountDeleter, val memory: SubscribedAccountMemory)
 
     @After fun tearDown() = devices.forEach { it.close() }
 
@@ -84,8 +86,10 @@ class AccountDeletionTest {
         val onboarding = OnboardingPreferences(prefs, a.flags)
         onboarding.completeWithCloud()
         val auth = FakeAuth(a, remote)
-        val deleter = AccountDeleter(auth, a.flags, a.cloudSync, a.session, remote, remote.images, a.network, a.identity, a.state, a.db, onboarding)
-        return Setup(a, auth, onboarding, deleter)
+        val memory = SubscribedAccountMemory(context.getSharedPreferences("subscribed_account_a", Context.MODE_PRIVATE).also { it.edit().clear().commit() })
+        memory.save(SubscribedAccount("me@example.com", "google.com"))
+        val deleter = AccountDeleter(auth, a.flags, a.cloudSync, a.session, remote, remote.images, a.network, a.identity, a.state, a.db, onboarding, memory)
+        return Setup(a, auth, onboarding, deleter, memory)
     }
 
     @Test fun deletingWipesTheCloudAndTheAccountButKeepsThisPhonesDataForTheNextAccount() = runTest {
@@ -119,8 +123,7 @@ class AccountDeletionTest {
         assertNull(s.device.flags.pendingWipeUid)
         assertFalse(s.device.flags.isCloudSyncPaused)
         assertFalse(s.deleter.hasPendingDeletion)
-        assertFalse(s.onboarding.hasCompletedWelcomeOnboarding)
-        assertFalse(s.onboarding.welcomeWantsCrossDeviceRegistration)
+        assertNull("the chooser forgets the deleted account", s.memory.load())
         assertNull(s.device.state.accountEpoch(uid))
         assertNull(s.device.session.unlockedUid.value)
     }
@@ -131,6 +134,7 @@ class AccountDeletionTest {
         assertEquals(DeleteAccountResult.NeedsNetwork, s.deleter.deleteAccount(credential))
         assertEquals(0, s.auth.deletes)
         assertEquals(2, remote.server.count(FirestoreSchema.NOTES))
+        assertEquals("kept while the account exists", "me@example.com", s.memory.load()?.email)
         assertNull(s.device.flags.pendingWipeUid)
         assertFalse(s.device.flags.isCloudSyncPaused)
     }

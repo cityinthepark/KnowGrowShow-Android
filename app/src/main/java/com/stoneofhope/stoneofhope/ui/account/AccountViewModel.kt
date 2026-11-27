@@ -21,6 +21,10 @@ import com.stoneofhope.stoneofhope.data.crypto.CryptoSession
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseBootstrap
 import com.stoneofhope.stoneofhope.data.settings.OnboardingPreferences
 import com.stoneofhope.stoneofhope.data.subscription.SubscribeFlow
+import com.stoneofhope.stoneofhope.data.subscription.SubscribedAccountMemory
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import com.stoneofhope.stoneofhope.data.subscription.SubscriptionPurchaseRules
 import com.stoneofhope.stoneofhope.data.subscription.SubscriptionStore
 import com.stoneofhope.stoneofhope.ui.subscription.findActivity
@@ -42,7 +46,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** iOS `AccountSettingsView` + `AccountRegistrationSheet`: who is signed in, the linked devices, subscription, signing out of this device. */
+/** iOS `AccountSettingsView`: subscribing, the linked devices, deleting the account. */
 @HiltViewModel
 class AccountViewModel @Inject constructor(
     private val account: AccountService,
@@ -57,6 +61,7 @@ class AccountViewModel @Inject constructor(
     private val subscriptionService: SubscriptionService,
     private val subscribeFlow: SubscribeFlow,
     private val subscriptionStore: SubscriptionStore,
+    private val subscribedAccount: SubscribedAccountMemory,
     session: CryptoSession,
 ) : ViewModel() {
 
@@ -86,22 +91,24 @@ class AccountViewModel @Inject constructor(
     var isRemovingDevice by mutableStateOf(false)
         private set
 
-    var isSigningOut by mutableStateOf(false)
+    /** A subscribe or restore is running. */
+    var isWorking by mutableStateOf(false)
         private set
 
-    /** Busy while a registration / sign-in runs, with the message for the "Could not register" alert. */
-    var isRegistering by mutableStateOf(false)
-        private set
-    var registerError by mutableStateOf<String?>(null)
+    /** What it ended with, when there is something to tell the user. */
+    @get:StringRes var messageRes by mutableStateOf<Int?>(null)
 
-    /** What the subscribe button ended with, when it is worth telling the user (null = nothing to say). */
-    @get:StringRes var subscribeResultRes by mutableStateOf<Int?>(null)
+    /** An unexpected failure, shown as is. */
+    var errorMessage by mutableStateOf<String?>(null)
 
-    /** The product shown on the registration sheet (price and free-trial length). */
-    val subscribeProduct = subscriptionStore.product
+    val product = subscriptionStore.product
 
-    /** Same alert, for failures that have a localized message (Google sign-in). */
-    @get:StringRes var registerErrorRes by mutableStateOf<Int?>(null)
+    /** Nobody signed in (or half signed out by an unfinished deletion): subscribing starts with the account chooser. */
+    val needsAccount: Boolean get() = identity.sessionUid == null
+
+    fun lastSubscribedAccount() = subscribedAccount.load()
+
+    private var retry: Job? = null
 
     val now: Instant get() = clock.instant()
 
@@ -123,21 +130,24 @@ class AccountViewModel @Inject constructor(
     val canPurchase: Boolean get() = SubscriptionPurchaseRules.canPurchase(subscriptionService.entitlement.value, clock.instant())
 
     /** Delete with a fresh Google sign-in (the account picker, on top of [activity]). [onDeleted] runs once everything is gone. */
-    fun deleteWithGoogle(activity: Context, onDeleted: () -> Unit) = runDeletion(onDeleted) { google.credential(activity) }
+    fun deleteWithGoogle(activity: Context, onDeleted: () -> Unit) = runDeletion(onDeleted) { deleter.deleteAccount(google.credential(activity)) }
+
+    fun deleteWithApple(activity: Context, onDeleted: () -> Unit) =
+        runDeletion(onDeleted) { deleter.deleteAccountWithApple(activity.findActivity() ?: error("No activity")) }
 
     /** Debug builds only: the emulator demo account has no Google sign-in, so it verifies with its email + password. */
     fun deleteWithDemoPassword(onDeleted: () -> Unit) = runDeletion(onDeleted) {
-        EmailAuthProvider.getCredential(user.value?.email ?: demoEmail, demoPassword)
+        deleter.deleteAccount(EmailAuthProvider.getCredential(user.value?.email ?: demoEmail, demoPassword))
     }
 
-    private fun runDeletion(onDeleted: () -> Unit, credential: suspend () -> com.google.firebase.auth.AuthCredential) {
+    private fun runDeletion(onDeleted: () -> Unit, delete: suspend () -> DeleteAccountResult) {
         if (isDeleting) return
         viewModelScope.launch {
             isDeleting = true
             deleteMessage = null
             try {
                 val result = try {
-                    deleter.deleteAccount(credential())
+                    delete()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: SocialSignInException) {
@@ -176,62 +186,71 @@ class AccountViewModel @Inject constructor(
     val demoPassword: String = BuildConfig.DEMO_AUTH_PASSWORD
 
     init {
-        // Reload the linked devices whenever the signed-in account (or the paused state) changes.
+        // Reload the linked devices whenever the subscriber changes (listing writes this device's row, so subscribers only).
         viewModelScope.launch {
-            combine(user.map { it?.uid }, _paused) { uid, paused -> uid.takeIf { !paused } }
+            combine(user.map { it?.uid }, _paused, subscriptionService.entitlement) { uid, paused, entitlement ->
+                uid.takeIf { !paused && entitlement.subscription?.status == SubscriptionState.Status.Active }
+            }
                 .distinctUntilChanged()
                 .collect { uid -> if (uid == null) _devices.value = emptyList() else loadDevices(uid) }
         }
     }
 
-    /** Opening the register sheet starts Firebase (iOS `configureIfNeeded` on appear). */
+    /** Starts Firebase (iOS `configureIfNeeded`). */
     fun prepareCloud() {
         onboarding.optIntoCloud()
         if (bootstrap.configureIfNeeded()) account.observe()
     }
 
+    /** The page came up: the product (price, trial) and the latest subscription. */
+    fun refresh() {
+        viewModelScope.launch { subscriptionStore.load() }
+        val uid = identity.sessionUid ?: return
+        viewModelScope.launch { subscriptionService.refreshFromServer(uid) }
+    }
+
     /** Debug "Developer demo (email)": a missing emulator account is created on the spot. */
-    fun signInWithEmail(email: String, password: String) = runRegistration {
+    fun signInWithEmail(email: String, password: String) = runWork {
+        prepareCloud()
         check(bootstrap.configured.value) { "Cloud sync isn't available in this build" }
         account.signInWithEmail(email.trim(), password, createIfMissing = bootstrap.emulator != null)
-        refreshState()
-        subscriptionService.requestPurchasePrompt()
+        identity.sessionUid?.let { subscriptionService.refreshFromServer(it) }
     }
 
-    /** "Continue with Google" (iOS `signInGoogle`). [activity] hosts Credential Manager's account picker. */
-    fun signInWithGoogle(activity: Context) = runRegistration {
-        check(bootstrap.configured.value) { "Cloud sync isn't available in this build" }
-        account.linkOrSignIn(google.credential(activity))
-        refreshState()
-        subscriptionService.requestPurchasePrompt()
-    }
+    /** Signed in already: straight to the payment sheet (or the restore). */
+    fun subscribe(activity: Context, kind: SubscribeFlow.Kind) = runFlow(activity, kind, signIn = null)
 
-    /**
-     * The one-step "Subscribe": Google sign-in, then Google Play's payment sheet. A new account whose payment
-     * certainly did not happen is removed again ([SubscribeFlow]). [activity] hosts both system sheets.
-     */
-    fun subscribeWithGoogle(activity: Context) = runRegistration {
+    fun subscribeWithGoogle(activity: Context, kind: SubscribeFlow.Kind) =
+        runFlow(activity, kind) { account.linkOrSignIn(google.credential(activity)) }
+
+    fun subscribeWithApple(activity: Context, kind: SubscribeFlow.Kind) =
+        runFlow(activity, kind) { account.signInWithApple(activity.findActivity() ?: error("No activity")) }
+
+    private fun runFlow(activity: Context, kind: SubscribeFlow.Kind, signIn: (suspend () -> Unit)?) = runWork {
         check(bootstrap.configured.value) { "Cloud sync isn't available in this build" }
         val host = activity.findActivity() ?: error("No activity")
-        subscribeResultRes = null
-        val result = subscribeFlow.run(host) { google.credential(activity) }
-        refreshState()
-        subscribeResultRes = when (result) {
-            SubscribeFlow.Result.Subscribed, SubscribeFlow.Result.SignedIn -> null
-            SubscribeFlow.Result.NotAvailable -> R.string.subscribe_unavailable
-            SubscribeFlow.Result.InProgress -> R.string.subscribe_in_progress
-            is SubscribeFlow.Result.Declined -> if (result.accountRemoved) R.string.subscribe_failed_removed else R.string.subscribe_failed
-        }
+        val outcome = subscribeFlow.run(host, kind, signIn)
+        messageRes = AccountMessages.res(outcome)
+        if (outcome == SubscribeFlow.Outcome.Pending || outcome == SubscribeFlow.Outcome.Activating) keepChecking()
     }
 
-    /** Opening the sheet loads the product so it can show the price and the free trial. */
-    fun loadSubscriptionProduct() {
-        viewModelScope.launch { subscriptionStore.load() }
+    /** The listener updates the page by itself; this covers a listener that is not delivering. */
+    private fun keepChecking() {
+        retry?.cancel()
+        retry = viewModelScope.launch {
+            repeat(12) {
+                delay(10_000)
+                val uid = identity.sessionUid ?: return@launch
+                if (subscriptionService.entitlement.value.subscription?.status == SubscriptionState.Status.Active) return@launch
+                subscriptionService.refreshFromServer(uid)
+            }
+        }
     }
 
     fun reloadDevices() {
         val uid = user.value?.uid ?: return
-        if (!_paused.value) viewModelScope.launch { loadDevices(uid) }
+        val active = subscriptionService.entitlement.value.subscription?.status == SubscriptionState.Status.Active
+        if (!_paused.value && active) viewModelScope.launch { loadDevices(uid) }
     }
 
     private suspend fun loadDevices(uid: String) {
@@ -268,24 +287,6 @@ class AccountViewModel @Inject constructor(
 
     fun dismissDevicesError() { devicesError = null }
 
-    /** Signs out of this device only: the cloud copy and the other devices are untouched. */
-    fun signOut() {
-        if (isSigningOut) return
-        viewModelScope.launch {
-            isSigningOut = true
-            try {
-                account.signOutKeepingLocalData()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                registerError = e.message ?: e.javaClass.simpleName
-            } finally {
-                isSigningOut = false
-                refreshState()
-            }
-        }
-    }
-
     fun syncNow() {
         viewModelScope.launch {
             syncMessage = try {
@@ -305,26 +306,37 @@ class AccountViewModel @Inject constructor(
         _devices.value = if (user.value == null || _paused.value) emptyList() else _devices.value
     }
 
-    private fun runRegistration(block: suspend () -> Unit) {
-        if (isRegistering) return
+    private fun runWork(block: suspend () -> Unit) {
+        if (isWorking) return
         viewModelScope.launch {
-            isRegistering = true
+            isWorking = true
+            messageRes = null
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: SocialSignInException) {
-                when (e.kind) {
-                    SocialSignInException.Kind.Cancelled -> Unit // the user closed the picker
-                    SocialSignInException.Kind.MissingConfig -> registerErrorRes = R.string.account_auth_config_missing
-                    SocialSignInException.Kind.MissingToken -> registerErrorRes = R.string.account_auth_google_token_missing
-                    SocialSignInException.Kind.NoUser -> registerErrorRes = R.string.account_auth_no_user
-                }
             } catch (e: Exception) {
-                registerError = e.message ?: e.javaClass.simpleName
+                errorMessage = e.message ?: e.javaClass.simpleName
             } finally {
-                isRegistering = false
+                isWorking = false
+                refreshState()
+                // Listing devices writes this device's row, so only for a subscriber.
+                reloadDevices()
             }
         }
+    }
+}
+
+/** What each end of the subscribe flow says (null = nothing). */
+object AccountMessages {
+    @StringRes
+    fun res(outcome: SubscribeFlow.Outcome): Int? = when (outcome) {
+        SubscribeFlow.Outcome.Subscribed, SubscribeFlow.Outcome.SignInCancelled -> null
+        SubscribeFlow.Outcome.SignInFailed -> R.string.subscribe_message_sign_in_failed
+        SubscribeFlow.Outcome.NotCompleted -> R.string.subscribe_message_not_completed
+        SubscribeFlow.Outcome.Unavailable -> R.string.subscribe_message_unavailable
+        SubscribeFlow.Outcome.Pending -> R.string.subscribe_message_pending
+        SubscribeFlow.Outcome.Activating -> R.string.subscribe_message_activating
+        SubscribeFlow.Outcome.NothingToRestore -> R.string.subscribe_message_nothing_to_restore
     }
 }

@@ -45,6 +45,9 @@ data class StorePurchase(val token: String, val isPending: Boolean, val acknowle
 sealed interface PurchaseOutcome {
     data class Purchased(val purchase: StorePurchase) : PurchaseOutcome
     data object Pending : PurchaseOutcome
+
+    /** This Google account already owns the subscription. */
+    data object AlreadyOwned : PurchaseOutcome
     data object Cancelled : PurchaseOutcome
     data object Failed : PurchaseOutcome
 }
@@ -127,7 +130,10 @@ class PlayBillingPort @Inject constructor(
             listOf(QueryProductDetailsParams.Product.newBuilder().setProductId(productId).setProductType(BillingClient.ProductType.SUBS).build()),
         ).build()
         val details = client.queryProductDetails(params).productDetailsList?.firstOrNull() ?: return null
-        val offer = details.subscriptionOfferDetails?.firstOrNull() ?: return null
+        // Play lists only the offers this user may use: one with a free first phase means they are eligible for the trial.
+        val offers = details.subscriptionOfferDetails.orEmpty()
+        val offer = offers.firstOrNull { it.pricingPhases.pricingPhaseList.firstOrNull()?.priceAmountMicros == 0L }
+            ?: offers.firstOrNull() ?: return null
         val phases = offer.pricingPhases.pricingPhaseList
         val paid = phases.lastOrNull { it.priceAmountMicros > 0 } ?: phases.lastOrNull() ?: return null
         val trial = phases.firstOrNull()?.takeIf { it.priceAmountMicros == 0L }?.let { billingPeriodDays(it.billingPeriod) }
@@ -187,8 +193,7 @@ class PlayBillingPort @Inject constructor(
             }
         }
         BillingClient.BillingResponseCode.USER_CANCELED -> PurchaseOutcome.Cancelled
-        // Already subscribed on this Google account: treat as a restore.
-        BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> PurchaseOutcome.Pending
+        BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> PurchaseOutcome.AlreadyOwned
         else -> PurchaseOutcome.Failed
     }
 

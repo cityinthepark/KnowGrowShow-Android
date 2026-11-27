@@ -28,22 +28,13 @@ class SubscriptionStore @Inject constructor(
     private val identity: SyncIdentity,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
-    enum class Notice { Unavailable, Pending }
-
     private val _product = MutableStateFlow<SubscriptionProduct?>(null)
     val product: StateFlow<SubscriptionProduct?> = _product.asStateFlow()
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
-    private val _isWorking = MutableStateFlow(false)
-    val isWorking: StateFlow<Boolean> = _isWorking.asStateFlow()
-    private val _notice = MutableStateFlow<Notice?>(null)
-    val notice: StateFlow<Notice?> = _notice.asStateFlow()
+    private var loading = false
 
     /** Pause between checks while waiting for the backend; tests set it to 0. */
     internal var pollDelayMs = 2_000L
     private var started = false
-
-    fun clearNotice() { _notice.value = null }
 
     /** Starts listening for purchases completed outside the app (a pending one approved later, another device). */
     fun start() {
@@ -58,61 +49,54 @@ class SubscriptionStore @Inject constructor(
         }
     }
 
+    /** Reads the product again every time: whether the free trial is still offered changes after a purchase. */
     suspend fun load() {
-        if (_product.value != null || _isLoading.value) return
-        _isLoading.value = true
+        if (loading) return
+        loading = true
         try {
-            _product.value = billing.loadProduct(SUBSCRIPTION_PRODUCT_ID)
-            if (_product.value == null) _notice.value = Notice.Unavailable
+            billing.loadProduct(SUBSCRIPTION_PRODUCT_ID)?.let { _product.value = it }
         } finally {
-            _isLoading.value = false
+            loading = false
         }
     }
 
-    /** How a purchase attempt ended, for callers that must know whether money may have moved. */
+    /** How a purchase or restore ended. */
     enum class PurchaseResult {
         /** Active on the server. */
         Active,
 
-        /** Paid or waiting for approval, but not active yet (or unknown): never undo anything the user did. */
-        NotActive,
+        /** Waiting for approval: nothing charged yet. */
+        Pending,
 
-        /** Certainly nothing was bought (cancelled, refused, no product). */
+        /** Google Play has the subscription (or we cannot tell), the server does not show it yet. */
+        Activating,
+
+        /** Cancelled: certainly nothing charged. */
         Declined,
+
+        /** The store could not sell it: nothing charged. */
+        Unavailable,
     }
 
-    /** Returns true once the subscription is active on the server. */
-    suspend fun purchase(activity: Activity, uid: String): Boolean = purchaseResult(activity, uid) == PurchaseResult.Active
-
-    suspend fun purchaseResult(activity: Activity, uid: String): PurchaseResult {
-        val product = _product.value
-        if (product == null) {
-            _notice.value = Notice.Unavailable
-            return PurchaseResult.Declined
-        }
-        _isWorking.value = true
+    suspend fun purchase(activity: Activity, uid: String): PurchaseResult {
+        val product = _product.value ?: return PurchaseResult.Unavailable
         return try {
             when (val outcome = billing.purchase(activity, product, uid)) {
                 is PurchaseOutcome.Purchased -> {
                     finish(outcome.purchase)
-                    if (waitForActivation(uid)) PurchaseResult.Active else PurchaseResult.NotActive
+                    if (waitForActivation(uid)) PurchaseResult.Active else PurchaseResult.Activating
                 }
-                PurchaseOutcome.Pending -> { _notice.value = Notice.Pending; PurchaseResult.NotActive }
+                PurchaseOutcome.AlreadyOwned -> restore(uid).let { if (it == PurchaseResult.Declined) PurchaseResult.Activating else it }
+                PurchaseOutcome.Pending -> PurchaseResult.Pending
                 PurchaseOutcome.Cancelled -> PurchaseResult.Declined
-                PurchaseOutcome.Failed -> {
-                    _notice.value = Notice.Unavailable
-                    // "Failed" is not proof that nothing was bought: only call it declined when this account owns nothing.
-                    if (ownsNothing()) PurchaseResult.Declined else PurchaseResult.NotActive
-                }
+                // "Failed" is not proof that nothing was bought: only say so when this Google account owns nothing.
+                PurchaseOutcome.Failed -> if (ownsNothing()) PurchaseResult.Unavailable else PurchaseResult.Activating
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "purchase failed", e)
-            _notice.value = Notice.Unavailable
-            PurchaseResult.NotActive // unknown whether the store charged: keep everything
-        } finally {
-            _isWorking.value = false
+            if (ownsNothing()) PurchaseResult.Unavailable else PurchaseResult.Activating
         }
     }
 
@@ -124,14 +108,16 @@ class SubscriptionStore @Inject constructor(
         false
     }
 
-    /** Re-reads what this Google account already owns, acknowledges it, and waits for the backend. */
-    suspend fun restore(uid: String): Boolean {
-        _isWorking.value = true
-        return try {
-            billing.ownedPurchases().filter { !it.isPending }.forEach { finish(it) }
-            waitForActivation(uid, attempts = 3)
-        } finally {
-            _isWorking.value = false
+    /** Re-reads what this Google account already owns, acknowledges it, and waits for the backend. [PurchaseResult.Declined]: nothing to restore. */
+    suspend fun restore(uid: String): PurchaseResult {
+        val owned = billing.ownedPurchases()
+        val paid = owned.filter { !it.isPending }
+        paid.forEach { finish(it) }
+        return when {
+            waitForActivation(uid, attempts = if (paid.isEmpty()) 1 else 3) -> PurchaseResult.Active
+            paid.isNotEmpty() -> PurchaseResult.Activating
+            owned.isNotEmpty() -> PurchaseResult.Pending
+            else -> PurchaseResult.Declined
         }
     }
 

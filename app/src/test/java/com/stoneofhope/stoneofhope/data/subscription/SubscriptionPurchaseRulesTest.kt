@@ -1,9 +1,8 @@
 package com.stoneofhope.stoneofhope.data.subscription
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.stoneofhope.stoneofhope.R
+import com.stoneofhope.stoneofhope.data.account.AccountService
 import com.stoneofhope.stoneofhope.ui.account.AccountPresentation
-import com.stoneofhope.stoneofhope.ui.account.AccountPresentation.EmailHint
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,29 +66,22 @@ class SubscriptionPurchaseRulesTest {
 
     // Account page
 
-    @Test fun appleEmailHints() {
-        assertEquals(EmailHint.None, AccountPresentation.emailHint(listOf("google.com"), emptyList()))
-        assertEquals("iOS: Apple linked and no email at all", EmailHint.AppleNoEmail, AccountPresentation.emailHint(listOf("apple.com"), emptyList()))
-        assertEquals(EmailHint.AppleRelay, AccountPresentation.emailHint(listOf("apple.com"), listOf("abc123@privaterelay.appleid.com")))
-        assertEquals("case does not matter", EmailHint.AppleRelay, AccountPresentation.emailHint(listOf("apple.com"), listOf("Abc@PrivateRelay.AppleID.com")))
-        assertEquals("a real address needs no hint", EmailHint.None, AccountPresentation.emailHint(listOf("apple.com"), listOf("me@example.com")))
-        assertEquals("a real address next to the relay one needs none either", EmailHint.None, AccountPresentation.emailHint(listOf("apple.com", "google.com"), listOf("abc@privaterelay.appleid.com", "me@example.com")))
-        assertEquals(R.string.account_email_apple_hint, AccountPresentation.emailHintRes(EmailHint.AppleNoEmail))
-        assertEquals(R.string.account_email_apple_relay_hint, AccountPresentation.emailHintRes(EmailHint.AppleRelay))
-        assertNull(AccountPresentation.emailHintRes(EmailHint.None))
-    }
-
-    @Test fun theSubscriptionRowAndItsDetailLine() {
-        assertEquals(AccountPresentation.Status.None, AccountPresentation.status(SubscriptionEntitlement.Unknown))
-        assertEquals(AccountPresentation.Status.None, AccountPresentation.status(SubscriptionEntitlement.None))
-        assertEquals(AccountPresentation.Status.Active, AccountPresentation.status(active(40)))
-        assertEquals(AccountPresentation.Status.Expired, AccountPresentation.status(expired))
-        assertEquals(AccountPresentation.Detail.Renews(days(40)), AccountPresentation.detail(active(40)))
+    @Test fun theSubscribedDetailLine() {
+        assertEquals(AccountPresentation.Detail.Renews(days(40), priceShown = true), AccountPresentation.detail(active(40)))
+        assertEquals("this store's price says nothing about an App Store subscription", AccountPresentation.Detail.Renews(days(40), priceShown = false), AccountPresentation.detail(active(40, store = "app_store")))
         assertEquals(AccountPresentation.Detail.Ends(days(40)), AccountPresentation.detail(active(40, willRenew = false)))
         assertEquals(AccountPresentation.Detail.None, AccountPresentation.detail(expired))
         assertEquals(AccountPresentation.Detail.None, AccountPresentation.detail(active(null)))
         assertFalse(AccountPresentation.billingIssue(active(5)))
         assertTrue(AccountPresentation.billingIssue(SubscriptionEntitlement.of(SubscriptionState(SubscriptionState.Status.Active, billingIssue = true))))
         assertFalse(AccountPresentation.billingIssue(SubscriptionEntitlement.of(SubscriptionState(SubscriptionState.Status.Expired, billingIssue = true))))
+    }
+
+    @Test fun theNamedSignInPrefersGoogleOrApple() {
+        fun provider(vararg ids: String) = AccountPresentation.provider(AccountService.SignedInUser("u", null, providerIds = ids.toList()))
+        assertEquals("google.com", provider("password", "google.com"))
+        assertEquals("apple.com", provider("apple.com"))
+        assertEquals("password", provider("password"))
+        assertEquals("", provider())
     }
 }

@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.data.account
 
+import android.app.Activity
 import android.util.Log
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuth
@@ -27,8 +28,9 @@ import kotlinx.coroutines.tasks.await
 /**
  * Sign-in / sign-out (iOS `SocialRegistrationService` + parts of `CloudAccountService`).
  *
- * Signing in only flips the account flags; `SyncTriggers` sees the auth change and runs the full
- * sync (pull this account, then upload local rows — local-first data is merged by stable ids).
+ * Signing in leaves sync paused until the subscription is confirmed active; `SyncTriggers` sees the auth
+ * change, reads the subscription and then runs the full sync (pull this account, then upload local rows —
+ * local-first data is merged by stable ids).
  *
  * Email/password is the debug demo sign-in (iOS `linkOrSignInDemoFromSchemeEnvironment`); Google goes
  * through [linkOrSignIn] with a credential from `GoogleCredentialProvider`. Apple is iOS/Web only.
@@ -96,6 +98,7 @@ class AccountService @Inject constructor(
     suspend fun signInWithEmail(email: String, password: String, createIfMissing: Boolean) {
         settlePendingWipeBeforeSignIn()
         val auth = bootstrap.auth
+        if (auth.currentUser == null) flags.pauseSync(CloudAccountFlags.SyncPauseReason.SubscriptionExpired)
         try {
             auth.signInWithEmailAndPassword(email, password).await()
         } catch (e: Exception) {
@@ -122,7 +125,7 @@ class AccountService @Inject constructor(
     suspend fun linkOrSignIn(credential: AuthCredential): Boolean {
         settlePendingWipeBeforeSignIn() // L4: never link into a half signed-out session
         if (!authPort.hasCurrentUser) {
-            val created = authPort.signIn(credential)
+            val created = signingIn { authPort.signIn(credential) }
             completeSignIn()
             return created
         }
@@ -139,6 +142,28 @@ class AccountService @Inject constructor(
         }
         completeSignIn()
         return created
+    }
+
+    /** Apple has no native sign-in on Android: Firebase runs it in a browser tab on top of [activity]. */
+    suspend fun signInWithApple(activity: Activity) {
+        settlePendingWipeBeforeSignIn()
+        if (authPort.hasCurrentUser) return
+        signingIn { authPort.signInWithApple(activity) }
+        completeSignIn()
+    }
+
+    /**
+     * Pauses sync before a new session exists, so no sync trigger can upload for an account that may not be
+     * subscribed. An active subscription lifts the pause ([com.stoneofhope.stoneofhope.data.subscription.SubscriptionSyncPolicy]).
+     */
+    private suspend fun <T> signingIn(signIn: suspend () -> T): T {
+        flags.pauseSync(CloudAccountFlags.SyncPauseReason.SubscriptionExpired)
+        return try {
+            signIn()
+        } catch (e: Exception) {
+            flags.resumeSync()
+            throw e
+        }
     }
 
     /**
@@ -179,7 +204,8 @@ class AccountService @Inject constructor(
 
     private fun completeSignIn() {
         flags.hasLinkedCloudAccount = true
-        flags.resumeSync()
+        // Also settles a pause an older build left behind: only the subscription decides from here on.
+        flags.pauseSync(CloudAccountFlags.SyncPauseReason.SubscriptionExpired)
     }
 
     private companion object {

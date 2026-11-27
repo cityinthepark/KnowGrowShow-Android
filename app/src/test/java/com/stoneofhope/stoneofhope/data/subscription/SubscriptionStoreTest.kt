@@ -12,7 +12,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,17 +56,18 @@ class SubscriptionStoreTest {
         return store to a
     }
 
-    @Test fun loadsTheProductOnceAndSaysSoWhenTheStoreHasNone() = runTest {
+    @Test fun loadsTheProductAgainEveryTimeBecauseTrialEligibilityChanges() = runTest {
         val (store, _) = store()
         store.load()
         assertEquals("Monthly", store.product.value?.name)
         assertEquals(7, store.product.value?.trialDays)
-        assertNull(store.notice.value)
+        billing.product = billing.product!!.copy(trialDays = null)
+        store.load()
+        assertNull(store.product.value?.trialDays)
 
         val (empty, _) = store().also { billing.product = null }
         empty.load()
         assertNull(empty.product.value)
-        assertEquals(SubscriptionStore.Notice.Unavailable, empty.notice.value)
     }
 
     @Test fun aPurchaseCarriesTheFirebaseUidAndIsAcknowledged() = runTest {
@@ -75,11 +75,10 @@ class SubscriptionStoreTest {
         store.load()
         billing.outcome = PurchaseOutcome.Purchased(StorePurchase("tok-1", isPending = false, acknowledged = false))
         remote.subscription.doc = active // the backend has already written it
-        assertTrue(store.purchase(activity, "user-1"))
+        assertEquals(SubscriptionStore.PurchaseResult.Active, store.purchase(activity, "user-1"))
         assertEquals(listOf("user-1"), billing.accountIds)
         assertEquals(listOf("tok-1"), billing.acknowledged)
         assertEquals(SubscriptionState.Status.Active, a.subscriptions.entitlement.value.subscription?.status)
-        assertFalse(store.isWorking.value)
     }
 
     @Test fun anAlreadyAcknowledgedPurchaseIsNotAcknowledgedAgain() = runTest {
@@ -96,7 +95,7 @@ class SubscriptionStoreTest {
         store.load()
         billing.outcome = PurchaseOutcome.Purchased(StorePurchase("tok-1", isPending = false, acknowledged = false))
         // Google took the money, but the backend never wrote `active`: the device does not trust the purchase.
-        assertFalse(store.purchase(activity, "user-1"))
+        assertEquals(SubscriptionStore.PurchaseResult.Activating, store.purchase(activity, "user-1"))
         assertEquals(SubscriptionEntitlement.None, a.subscriptions.entitlement.value)
         assertEquals("polled 8 times", 8, remote.subscription.reads.get())
     }
@@ -106,54 +105,46 @@ class SubscriptionStoreTest {
         store.load()
         billing.outcome = PurchaseOutcome.Purchased(StorePurchase("tok-1", isPending = false, acknowledged = false))
         remote.subscription.onRead = { if (it == 3) remote.subscription.doc = active }
-        assertTrue(store.purchase(activity, "user-1"))
+        assertEquals(SubscriptionStore.PurchaseResult.Active, store.purchase(activity, "user-1"))
         assertEquals(3, remote.subscription.reads.get())
         assertEquals("google_play", a.subscriptions.entitlement.value.subscription?.store)
     }
 
-    @Test fun pendingCancelledAndFailedPurchases() = runTest {
+    @Test fun theResultSaysWhetherMoneyMayHaveMoved() = runTest {
         val (store, _) = store()
         store.load()
-        billing.outcome = PurchaseOutcome.Pending
-        assertFalse(store.purchase(activity, "user-1"))
-        assertEquals(SubscriptionStore.Notice.Pending, store.notice.value)
-        store.clearNotice()
-
+        suspend fun buy() = store.purchase(activity, "user-1")
         billing.outcome = PurchaseOutcome.Cancelled
-        assertFalse(store.purchase(activity, "user-1"))
-        assertNull("cancelling is not an error", store.notice.value)
-
+        assertEquals(SubscriptionStore.PurchaseResult.Declined, buy())
+        billing.outcome = PurchaseOutcome.Pending
+        assertEquals(SubscriptionStore.PurchaseResult.Pending, buy())
         billing.outcome = PurchaseOutcome.Failed
-        assertFalse(store.purchase(activity, "user-1"))
-        assertEquals(SubscriptionStore.Notice.Unavailable, store.notice.value)
+        assertEquals("nothing owned: certainly not bought", SubscriptionStore.PurchaseResult.Unavailable, buy())
         assertTrue(billing.acknowledged.isEmpty())
-        assertFalse(store.isWorking.value)
+        billing.owned = listOf(StorePurchase("tok-9", isPending = false, acknowledged = true))
+        assertEquals("a purchase exists: do not call it failed", SubscriptionStore.PurchaseResult.Activating, buy())
+        billing.outcome = PurchaseOutcome.Purchased(StorePurchase("tok-1", isPending = false, acknowledged = false))
+        assertEquals("paid, backend silent", SubscriptionStore.PurchaseResult.Activating, buy())
+        remote.subscription.doc = active
+        assertEquals(SubscriptionStore.PurchaseResult.Active, buy())
     }
 
-    @Test fun purchaseResultSaysWhetherMoneyMayHaveMoved() = runTest {
+    @Test fun alreadyOwnedRestoresInsteadOfSellingAgain() = runTest {
         val (store, _) = store()
         store.load()
-        billing.outcome = PurchaseOutcome.Cancelled
-        assertEquals(SubscriptionStore.PurchaseResult.Declined, store.purchaseResult(activity, "user-1"))
-        billing.outcome = PurchaseOutcome.Pending
-        assertEquals(SubscriptionStore.PurchaseResult.NotActive, store.purchaseResult(activity, "user-1"))
-        billing.outcome = PurchaseOutcome.Failed
-        assertEquals("nothing owned: certainly not bought", SubscriptionStore.PurchaseResult.Declined, store.purchaseResult(activity, "user-1"))
-        billing.owned = listOf(StorePurchase("tok-9", isPending = false, acknowledged = true))
-        assertEquals("a purchase exists: do not call it declined", SubscriptionStore.PurchaseResult.NotActive, store.purchaseResult(activity, "user-1"))
-        billing.outcome = PurchaseOutcome.Purchased(StorePurchase("tok-1", isPending = false, acknowledged = false))
-        assertEquals("paid, backend silent", SubscriptionStore.PurchaseResult.NotActive, store.purchaseResult(activity, "user-1"))
+        billing.outcome = PurchaseOutcome.AlreadyOwned
+        assertEquals("Google says owned but lists nothing yet", SubscriptionStore.PurchaseResult.Activating, store.purchase(activity, "user-1"))
+        billing.owned = listOf(StorePurchase("tok-2", isPending = false, acknowledged = false))
         remote.subscription.doc = active
-        assertEquals(SubscriptionStore.PurchaseResult.Active, store.purchaseResult(activity, "user-1"))
+        assertEquals(SubscriptionStore.PurchaseResult.Active, store.purchase(activity, "user-1"))
+        assertEquals(listOf("tok-2"), billing.acknowledged)
     }
 
-    @Test fun purchasingWithoutAProductSaysUnavailable() = runTest {
+    @Test fun purchasingWithoutAProductIsUnavailable() = runTest {
         billing.product = null
         val (store, _) = store()
         store.load()
-        store.clearNotice()
-        assertFalse(store.purchase(activity, "user-1"))
-        assertEquals(SubscriptionStore.Notice.Unavailable, store.notice.value)
+        assertEquals(SubscriptionStore.PurchaseResult.Unavailable, store.purchase(activity, "user-1"))
         assertTrue(billing.accountIds.isEmpty())
     }
 
@@ -165,14 +156,17 @@ class SubscriptionStoreTest {
             StorePurchase("done", isPending = false, acknowledged = true),
         )
         remote.subscription.doc = active
-        assertTrue(store.restore("user-1"))
+        assertEquals(SubscriptionStore.PurchaseResult.Active, store.restore("user-1"))
         assertEquals(listOf("owned"), billing.acknowledged)
 
         remote.subscription.doc = null
         remote.subscription.reads.set(0)
         val (second, _) = store()
-        assertFalse(second.restore("user-1"))
+        assertEquals(SubscriptionStore.PurchaseResult.Activating, second.restore("user-1"))
         assertEquals("restore polls 3 times", 3, remote.subscription.reads.get())
+
+        billing.owned = emptyList()
+        assertEquals(SubscriptionStore.PurchaseResult.Declined, second.restore("user-1"))
     }
 
     @Test fun aPurchaseCompletedOutsideThePageIsAcknowledgedAndRefreshed() = runTest {

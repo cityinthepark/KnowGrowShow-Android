@@ -5,6 +5,7 @@ import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.GoogleAuthProvider
+import com.stoneofhope.stoneofhope.data.sync.CloudAccountFlags
 import com.stoneofhope.stoneofhope.data.sync.FakeKeyVault
 import com.stoneofhope.stoneofhope.data.sync.FakeRemoteStore
 import com.stoneofhope.stoneofhope.data.sync.TestDevice
@@ -45,7 +46,7 @@ class LinkOrSignInTest {
 
     private fun assertCompleted() {
         assertTrue(device.flags.hasLinkedCloudAccount)
-        assertFalse(device.flags.isCloudSyncPaused)
+        assertEquals("only an active subscription starts syncing", CloudAccountFlags.SyncPauseReason.SubscriptionExpired, device.flags.syncPauseReason)
     }
 
     @Test fun withoutASessionItSignsIn() = runTest {

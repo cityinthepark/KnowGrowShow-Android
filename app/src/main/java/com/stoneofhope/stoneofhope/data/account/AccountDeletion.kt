@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.data.account
 
+import android.app.Activity
 import android.util.Log
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -12,6 +13,7 @@ import com.stoneofhope.stoneofhope.data.remote.RemoteStore
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseBootstrap
 import com.stoneofhope.stoneofhope.data.remote.wire.FirestoreSchema
 import com.stoneofhope.stoneofhope.data.settings.OnboardingPreferences
+import com.stoneofhope.stoneofhope.data.subscription.SubscribedAccountMemory
 import com.stoneofhope.stoneofhope.data.sync.CloudAccountFlags
 import com.stoneofhope.stoneofhope.data.sync.CloudSync
 import com.stoneofhope.stoneofhope.data.sync.NetworkMonitor
@@ -36,6 +38,10 @@ interface DeletionAuth {
     /** Signs in with [credential] when the session is gone (a retry); returns the uid. */
     suspend fun signIn(credential: AuthCredential): String
 
+    /** [reauthenticate] / [signIn] through Apple's browser flow. */
+    suspend fun reauthenticateWithApple(activity: Activity): AuthStep = throw SocialSignInException(SocialSignInException.Kind.MissingConfig)
+    suspend fun signInWithApple(activity: Activity): String = throw SocialSignInException(SocialSignInException.Kind.MissingConfig)
+
     suspend fun deleteUser(): AuthStep
 
     enum class AuthStep { Ok, WrongAccount, RequiresRecentLogin, UserGone }
@@ -58,6 +64,20 @@ class FirebaseDeletionAuth @Inject constructor(private val bootstrap: FirebaseBo
 
     override suspend fun signIn(credential: AuthCredential): String =
         bootstrap.auth.signInWithCredential(credential).await().user?.uid ?: throw SocialSignInException(SocialSignInException.Kind.NoUser)
+
+    override suspend fun reauthenticateWithApple(activity: Activity): DeletionAuth.AuthStep {
+        val user = bootstrap.auth.currentUser ?: throw SocialSignInException(SocialSignInException.Kind.NoUser)
+        return try {
+            appleWebFlow { user.startActivityForReauthenticateWithProvider(activity, appleProvider()).await() }
+            DeletionAuth.AuthStep.Ok
+        } catch (e: Exception) {
+            if (e is FirebaseAuthUserCollisionException || e.authErrorCode == "ERROR_USER_MISMATCH") DeletionAuth.AuthStep.WrongAccount else throw e
+        }
+    }
+
+    override suspend fun signInWithApple(activity: Activity): String =
+        appleWebFlow { bootstrap.auth.startActivityForSignInWithProvider(activity, appleProvider()).await() }.user?.uid
+            ?: throw SocialSignInException(SocialSignInException.Kind.NoUser)
 
     override suspend fun deleteUser(): DeletionAuth.AuthStep {
         val user = bootstrap.auth.currentUser ?: return DeletionAuth.AuthStep.UserGone
@@ -118,15 +138,21 @@ class AccountDeleter @Inject constructor(
     private val state: SyncStateStore,
     private val db: AppDatabase,
     private val onboarding: OnboardingPreferences,
+    private val subscribedAccount: SubscribedAccountMemory,
 ) {
     /** An account deletion that did not finish and can be retried. */
     val hasPendingDeletion: Boolean get() = flags.pendingWipeUid != null && flags.pendingWipeIsAccountDeletion
 
-    /**
-     * [returnToWelcome] false keeps the user where they are after the account is gone (the subscribe flow
-     * removing the account it just created, and showing why).
-     */
-    suspend fun deleteAccount(credential: AuthCredential, returnToWelcome: Boolean = true): DeleteAccountResult {
+    suspend fun deleteAccount(credential: AuthCredential): DeleteAccountResult =
+        delete(reauthenticate = { auth.reauthenticate(credential) }, signIn = { auth.signIn(credential) })
+
+    suspend fun deleteAccountWithApple(activity: Activity): DeleteAccountResult =
+        delete(reauthenticate = { auth.reauthenticateWithApple(activity) }, signIn = { auth.signInWithApple(activity) })
+
+    private suspend fun delete(
+        reauthenticate: suspend () -> DeletionAuth.AuthStep,
+        signIn: suspend () -> String,
+    ): DeleteAccountResult {
         if (!network.isOnline.value) return DeleteAccountResult.NeedsNetwork
 
         val uid: String
@@ -134,12 +160,11 @@ class AccountDeleter @Inject constructor(
             val current = auth.currentUid
             val pending = flags.pendingWipeUid
             if (current != null) {
-                if (auth.reauthenticate(credential) == DeletionAuth.AuthStep.WrongAccount) return DeleteAccountResult.WrongAccount
+                if (reauthenticate() == DeletionAuth.AuthStep.WrongAccount) return DeleteAccountResult.WrongAccount
                 uid = current
             } else if (pending != null && flags.pendingWipeIsAccountDeletion) {
                 // Retrying an interrupted deletion whose session expired: same account only.
-                val signedIn = auth.signIn(credential)
-                if (signedIn != pending) {
+                if (signIn() != pending) {
                     identity.signOut()
                     return DeleteAccountResult.WrongAccount
                 }
@@ -149,6 +174,9 @@ class AccountDeleter @Inject constructor(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: SocialSignInException) {
+            if (e.kind == SocialSignInException.Kind.Cancelled) throw e
+            return DeleteAccountResult.ReauthFailed(e.message)
         } catch (e: Exception) {
             return DeleteAccountResult.ReauthFailed(e.message)
         }
@@ -157,10 +185,10 @@ class AccountDeleter @Inject constructor(
         flags.pendingWipeIsAccountDeletion = true
         flags.pauseSync(CloudAccountFlags.SyncPauseReason.UserSignOut)
         cloudSync.cancelAndWait()
-        return continueDeletion(uid, returnToWelcome)
+        return continueDeletion(uid)
     }
 
-    private suspend fun continueDeletion(uid: String, returnToWelcome: Boolean = true): DeleteAccountResult {
+    private suspend fun continueDeletion(uid: String): DeleteAccountResult {
         if (auth.currentUid != uid) return DeleteAccountResult.RequiresReauth
         if (!network.isOnline.value) return DeleteAccountResult.NeedsNetwork
         if (!wipeCloud(uid)) return DeleteAccountResult.Incomplete
@@ -188,7 +216,8 @@ class AccountDeleter @Inject constructor(
         identity.signOut()
         flags.pendingWipeUid = null
         flags.resumeSync()
-        if (returnToWelcome) onboarding.resetToWelcome()
+        subscribedAccount.clear()
+        onboarding.resetToWelcome()
         return DeleteAccountResult.Success
     }
 

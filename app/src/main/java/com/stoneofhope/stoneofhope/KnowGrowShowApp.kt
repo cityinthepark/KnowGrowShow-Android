@@ -34,8 +34,6 @@ import com.stoneofhope.stoneofhope.data.bible.BookChapter
 import com.stoneofhope.stoneofhope.data.flashcard.FlashCards
 import com.stoneofhope.stoneofhope.data.sermon.YouTubeLinkParser
 import com.stoneofhope.stoneofhope.ui.sermon.AudioBarViewModel
-import com.stoneofhope.stoneofhope.ui.subscription.SubscribeScreen
-import com.stoneofhope.stoneofhope.ui.subscription.SubscribePromptEffect
 import com.stoneofhope.stoneofhope.ui.sermon.CreateVideoSheet
 import com.stoneofhope.stoneofhope.ui.sermon.FloatingAudioBar
 import com.stoneofhope.stoneofhope.ui.sermon.LocalSermonNavigation
@@ -93,7 +91,6 @@ private object Routes {
     const val Welcome = "welcome"
     const val Main = "main"
     const val Account = "account"
-    const val Subscribe = "subscribe"
     const val SyncConflicts = "syncConflicts"
     const val ComingSoon = "comingSoon/{title}"
     const val FlashCards = "flashCards"
@@ -226,6 +223,7 @@ fun KnowGrowShowApp(
                         onContinueRegister = {
                             rootViewModel.chooseCloud()
                             navController.navigate(Routes.Main) { popUpTo(Routes.Welcome) { inclusive = true } }
+                            navController.navigate(Routes.Account) // subscribing happens there
                         }
                     )
                 }
@@ -285,14 +283,10 @@ fun KnowGrowShowApp(
                 composable(Routes.Account) {
                     AccountScreen(
                         onBack = { navController.popBackStack() },
-                        onOpenSubscribe = { navController.navigate(Routes.Subscribe) },
                         onAccountDeleted = {
                             navController.navigate(Routes.Welcome) { popUpTo(navController.graph.id) { inclusive = true } }
                         },
                     )
-                }
-                composable(Routes.Subscribe) {
-                    SubscribeScreen(onClose = { navController.popBackStack() })
                 }
                 composable(
                     Routes.ReadingLog,
@@ -428,7 +422,6 @@ fun KnowGrowShowApp(
 
     // iOS AppRootView: one-time "signed out because the cloud was cleared elsewhere" alert.
     CloudResetNoticeDialog()
-    SubscribePromptEffect(onOpen = { navController.navigate(Routes.Subscribe) })
 
     // iOS: a link shared from the YouTube app opens the new-video sheet over whatever is on screen.
     share?.let { shared ->

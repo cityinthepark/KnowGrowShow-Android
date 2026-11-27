@@ -1,69 +1,113 @@
 package com.stoneofhope.stoneofhope.data.subscription
 
 import android.app.Activity
-import com.google.firebase.auth.AuthCredential
-import com.stoneofhope.stoneofhope.data.account.AccountDeleter
+import android.util.Log
 import com.stoneofhope.stoneofhope.data.account.AccountService
-import com.stoneofhope.stoneofhope.data.account.DeleteAccountResult
+import com.stoneofhope.stoneofhope.data.account.SocialSignInException
 import com.stoneofhope.stoneofhope.data.sync.SyncIdentity
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * "Subscribe" as one step for a person without an account: sign in with Google (which creates the Firebase
- * account), then straight to Google Play's payment sheet. The purchase has to carry the uid, so the account
- * is created first; the user just does not see a separate registration.
+ * "Subscribe" as one step (iOS `SubscribeFlow`): pick a sign-in account (only when signed out), then, unless
+ * that account is already subscribed, Google Play's payment sheet. There is no separate "register": the
+ * Firebase account is created by the sign-in because the purchase has to carry its uid.
  *
- * If the purchase certainly did not happen, an account created by this very call is deleted again, so a
- * cancelled or refused payment leaves nothing behind. Never deleted: an account that already existed
- * (this is then an ordinary sign-in) and any account where money may have moved (paid but not active yet,
- * waiting for approval, outcome unknown), because the backend could not credit a payment to a deleted account.
+ * When it certainly did not end in a subscription, an account this very flow signed in is signed out again
+ * (never disabled or deleted). A user who was already signed in stays signed in, and so does anyone whose
+ * payment may have gone through or is waiting for approval.
  */
 @Singleton
 class SubscribeFlow @Inject constructor(
     private val account: AccountService,
     private val store: SubscriptionStore,
     private val service: SubscriptionService,
-    private val deleter: AccountDeleter,
     private val identity: SyncIdentity,
     private val clock: Clock,
 ) {
-    sealed interface Result {
-        /** Active on the server. */
-        data object Subscribed : Result
+    enum class Kind { Purchase, Restore }
 
-        /** The store has no product to sell; nothing was signed in. */
-        data object NotAvailable : Result
+    enum class Outcome {
+        Subscribed,
 
-        /** Signed in to an existing account that needs no purchase (already subscribed, or elsewhere). */
-        data object SignedIn : Result
-
-        /** Paid or waiting for approval, not active yet. The account stays; the backend activates it when it hears from the store. */
-        data object InProgress : Result
-
-        /** The purchase did not happen. [accountRemoved]: the account this call created was deleted again. */
-        data class Declined(val accountRemoved: Boolean) : Result
+        /** The user closed the Google / Apple sign-in: nothing to say. */
+        SignInCancelled,
+        SignInFailed,
+        NotCompleted,
+        Unavailable,
+        Pending,
+        Activating,
+        NothingToRestore,
     }
 
-    /** [credential] shows the Google account picker; it runs only after the product is known to be for sale. */
-    suspend fun run(activity: Activity, credential: suspend () -> AuthCredential): Result {
-        store.load()
-        if (store.product.value == null) return Result.NotAvailable
-
-        val auth = credential()
-        val created = account.linkOrSignIn(auth)
-        val uid = identity.sessionUid ?: return Result.SignedIn
-
-        if (!created) {
-            service.refreshFromServer(uid)
-            if (!SubscriptionPurchaseRules.canPurchase(service.entitlement.value, clock.instant())) return Result.SignedIn
+    /** [signIn] runs only when nobody is signed in. */
+    suspend fun run(activity: Activity, kind: Kind = Kind.Purchase, signIn: (suspend () -> Unit)? = null): Outcome {
+        var signedInHere = false
+        if (identity.sessionUid == null) {
+            if (signIn == null) return Outcome.SignInFailed
+            try {
+                signIn()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SocialSignInException) {
+                if (e.kind == SocialSignInException.Kind.Cancelled) return Outcome.SignInCancelled
+                return failedSignIn(e)
+            } catch (e: Exception) {
+                return failedSignIn(e)
+            }
+            signedInHere = true
         }
-        return when (store.purchaseResult(activity, uid)) {
-            SubscriptionStore.PurchaseResult.Active -> Result.Subscribed
-            SubscriptionStore.PurchaseResult.NotActive -> Result.InProgress
-            SubscriptionStore.PurchaseResult.Declined ->
-                Result.Declined(accountRemoved = created && deleter.deleteAccount(auth, returnToWelcome = false) == DeleteAccountResult.Success)
+        val uid = identity.sessionUid ?: return Outcome.SignInFailed
+
+        val outcome = try {
+            afterSignIn(activity, kind, uid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "subscribe failed", e)
+            Outcome.Unavailable // nothing past the payment sheet throws: the store reports its own failures
         }
+        if (signedInHere && outcome in SIGN_OUT_AFTER) account.signOutKeepingLocalData()
+        return outcome
+    }
+
+    private suspend fun failedSignIn(e: Exception): Outcome {
+        Log.w(TAG, "sign-in failed", e)
+        if (identity.sessionUid != null) account.signOutKeepingLocalData()
+        return Outcome.SignInFailed
+    }
+
+    private suspend fun afterSignIn(activity: Activity, kind: Kind, uid: String): Outcome {
+        // Never open a payment sheet without knowing whether this account is already subscribed.
+        val read = service.readFromServer(uid) as? ServerRead.Found ?: return Outcome.Unavailable
+        val entitlement = SubscriptionEntitlement.of(read.state)
+        if (!SubscriptionPurchaseRules.canPurchase(entitlement, clock.instant())) return Outcome.Subscribed
+
+        val result = when (kind) {
+            Kind.Purchase -> {
+                store.load()
+                if (store.product.value == null) return Outcome.Unavailable
+                store.purchase(activity, uid)
+            }
+            Kind.Restore -> {
+                // An active but not renewing subscription has nothing to restore: it is already there.
+                if (read.state?.status == SubscriptionState.Status.Active) return Outcome.Subscribed
+                store.restore(uid).also { if (it == SubscriptionStore.PurchaseResult.Declined) return Outcome.NothingToRestore }
+            }
+        }
+        return when (result) {
+            SubscriptionStore.PurchaseResult.Active -> Outcome.Subscribed
+            SubscriptionStore.PurchaseResult.Pending -> Outcome.Pending
+            SubscriptionStore.PurchaseResult.Activating -> Outcome.Activating
+            SubscriptionStore.PurchaseResult.Declined -> Outcome.NotCompleted
+            SubscriptionStore.PurchaseResult.Unavailable -> Outcome.Unavailable
+        }
+    }
+
+    private companion object {
+        const val TAG = "SubscribeFlow"
+        val SIGN_OUT_AFTER = setOf(Outcome.NotCompleted, Outcome.Unavailable, Outcome.NothingToRestore)
     }
 }

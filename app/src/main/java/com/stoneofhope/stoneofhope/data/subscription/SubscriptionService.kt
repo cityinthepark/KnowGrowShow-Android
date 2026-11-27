@@ -87,13 +87,6 @@ class SubscriptionService @Inject constructor(
     private val _entitlement = MutableStateFlow<SubscriptionEntitlement>(SubscriptionEntitlement.Unknown)
     val entitlement: StateFlow<SubscriptionEntitlement> = _entitlement.asStateFlow()
 
-    private val _promptRequested = MutableStateFlow(false)
-
-    /** Set after a sign-in; the app offers the purchase page once the subscription is known (iOS `promptRequested`). */
-    val promptRequested: StateFlow<Boolean> = _promptRequested.asStateFlow()
-    fun requestPurchasePrompt() { _promptRequested.value = true }
-    fun consumePurchasePrompt() { _promptRequested.value = false }
-
     private var listener: AutoCloseable? = null
     private var listeningUid: String? = null
     private var started = false
@@ -155,10 +148,15 @@ class SubscriptionService @Inject constructor(
         }
     }
 
-    /** Reads the server and applies it, so a sync about to start sees the current pause flag. */
-    suspend fun refreshFromServer(uid: String) {
+    suspend fun readFromServer(uid: String): ServerRead {
         val read = source.readFromServer(uid)
         if (read is ServerRead.Found) runEffect(receive(read.state, uid, authoritative = true), uid)
+        return read
+    }
+
+    /** Reads the server and applies it, so a sync about to start sees the current pause flag. */
+    suspend fun refreshFromServer(uid: String) {
+        readFromServer(uid)
     }
 
     /**
