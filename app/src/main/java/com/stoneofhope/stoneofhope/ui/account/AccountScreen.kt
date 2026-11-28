@@ -308,7 +308,12 @@ private fun SubscribedSummaryCard(
                 Text(stringResource(R.string.account_subscription_billing_issue), style = MaterialTheme.typography.bodySmall, color = colors.danger)
             }
             if (accountDisplay != null) {
-                SelectionContainer { line(stringResource(R.string.subscribed_email, accountDisplay), "accountEmail") }
+                SelectionContainer {
+                    Text(
+                        stringResource(R.string.subscribed_email, accountDisplay), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        color = colors.accent, modifier = Modifier.padding(top = 6.dp).testTag("accountEmail"),
+                    )
+                }
                 Text(stringResource(R.string.login_email_hint), style = MaterialTheme.typography.bodySmall, color = colors.secondary)
             }
             if (otherStore != null) line(stringResource(R.string.subscribe_other_store, otherStore))

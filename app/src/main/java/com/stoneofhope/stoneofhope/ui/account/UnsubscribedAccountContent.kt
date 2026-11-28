@@ -97,8 +97,8 @@ internal fun UnsubscribedCards(
                 SubscribeButton(stringResource(R.string.subscribe_action), canSubscribe, onSubscribe, "accountSubscribe")
                 if (accountDisplay != null) {
                     Text(
-                        stringResource(R.string.subscribed_email, accountDisplay), style = MaterialTheme.typography.bodySmall,
-                        color = colors.secondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("accountEmail"),
+                        stringResource(R.string.subscribed_email, accountDisplay), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        color = colors.accent, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("accountEmail"),
                     )
                     Text(
                         stringResource(R.string.login_email_hint), style = MaterialTheme.typography.bodySmall,
