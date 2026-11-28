@@ -100,6 +100,11 @@ fun ChooseAccountSheet(
                 Text(stringResource(R.string.account_register_google), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
 
+            Text(
+                stringResource(R.string.login_email_store_hint), style = MaterialTheme.typography.bodySmall,
+                color = colors.secondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+
             if (lastAccount != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
