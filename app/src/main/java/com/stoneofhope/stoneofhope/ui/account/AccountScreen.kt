@@ -71,7 +71,6 @@ import com.stoneofhope.stoneofhope.data.subscription.SubscriptionPurchaseRules
 import com.stoneofhope.stoneofhope.data.subscription.SubscriptionState
 import com.stoneofhope.stoneofhope.ui.subscription.ChooseAccountSheet
 import com.stoneofhope.stoneofhope.ui.subscription.SubscribeButton
-import com.stoneofhope.stoneofhope.ui.subscription.accountDisplay
 import com.stoneofhope.stoneofhope.ui.subscription.manageSubscriptionUrl
 import com.stoneofhope.stoneofhope.ui.subscription.openUrl
 import com.stoneofhope.stoneofhope.ui.subscription.subscriptionColors
@@ -106,9 +105,8 @@ fun AccountScreen(
 
     val signedIn = user.takeUnless { isAnonymous }
     val active = signedIn != null && !viewModel.isWorking && entitlement.subscription?.status == SubscriptionState.Status.Active
-    val accountDisplay = signedIn?.let {
-        accountDisplay(it.emails.firstOrNull() ?: stringResource(R.string.account_email_none), AccountPresentation.provider(it))
-    }
+    // Google and Apple with the same email are one account, so the sign-in method is not shown.
+    val accountDisplay = signedIn?.let { it.emails.firstOrNull() ?: stringResource(R.string.account_email_none) }
     val otherStore = when (val other = SubscriptionPurchaseRules.otherStore(entitlement)) {
         null -> null
         SubscriptionPurchaseRules.OtherStore.AppStore -> stringResource(R.string.subscribe_store_app_store)
@@ -172,6 +170,7 @@ fun AccountScreen(
                                     } else null,
                                     price = product?.displayPrice,
                                     trialDays = product?.trialDays,
+                                    isRenewal = signedIn != null && entitlement.subscription?.status == SubscriptionState.Status.Expired,
                                     // Signed in: nothing to sell until the subscription has been read.
                                     canSubscribe = !viewModel.isWorking && (signedIn == null || viewModel.canPurchase),
                                     onSubscribe = { start(SubscribeFlow.Kind.Purchase) },
@@ -286,6 +285,8 @@ private fun SubscribedSummaryCard(
     onManage: () -> Unit,
 ) {
     val colors = subscriptionColors
+    // Cancelled: still running, but it ends and does not renew.
+    val expiring = entitlement.subscription?.willRenew == false
     @Composable
     fun line(text: String, tag: String? = null) {
         Text(text, fontSize = 14.sp, lineHeight = 22.sp, color = colors.text, modifier = if (tag != null) Modifier.testTag(tag) else Modifier)
@@ -293,7 +294,7 @@ private fun SubscribedSummaryCard(
     Card(fill = colors.tint) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                stringResource(R.string.subscribed_status_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.accent,
+                stringResource(if (expiring) R.string.subscribed_status_expiring else R.string.subscribed_status_title), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.accent,
                 modifier = Modifier.semantics { heading() }.testTag("accountSubscription"),
             )
             when (val detail = AccountPresentation.detail(entitlement)) {
@@ -316,10 +317,11 @@ private fun SubscribedSummaryCard(
                     )
                 }
                 Text(stringResource(R.string.login_email_hint), style = MaterialTheme.typography.bodySmall, color = colors.secondary)
+                Text(stringResource(R.string.login_email_store_hint), style = MaterialTheme.typography.bodySmall, color = colors.secondary)
             }
             if (otherStore != null) line(stringResource(R.string.subscribe_other_store, otherStore))
             // A subscription that is about to end without renewing can be bought again.
-            if (showsSubscribe) SubscribeButton(stringResource(R.string.subscribe_action), true, onSubscribe, "accountSubscribe")
+            if (showsSubscribe) SubscribeButton(stringResource(if (expiring) R.string.subscribe_renew else R.string.subscribe_action), true, onSubscribe, "accountSubscribe")
             TextButton(onClick = onManage, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("accountManageSubscription")) {
                 Text(stringResource(R.string.subscribe_manage), color = colors.accent, fontSize = 16.sp)
             }

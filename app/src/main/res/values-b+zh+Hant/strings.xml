@@ -613,11 +613,14 @@
     <string name="subscribe_same_email_hint">訂閱過的話，請使用同一個信箱登入，以保留你的歷史記錄。</string>
     <string name="subscribe_account_display">%1$s（%2$s）</string>
     <string name="subscribed_status_title">訂閱有效</string>
+    <string name="subscribed_status_expiring">即將到期</string>
+    <string name="subscribe_renew">續訂</string>
     <string name="subscribed_renews_price">續訂日期 %1$s，%2$s / 月</string>
     <string name="subscribed_renews">續訂日期 %1$s</string>
     <string name="subscribed_ends">到期日期 %1$s（不再續訂）</string>
     <string name="subscribed_email">登入信箱：%1$s</string>
     <string name="login_email_hint">在其他裝置和平台上用同一個信箱登入，即是同一個帳號。</string>
+    <string name="login_email_store_hint">不一定要用你的 Google Play 信箱，選一個方便跨平台登入的帳號即可。</string>
     <string name="subscription_end">終止訂閱</string>
     <string name="subscription_end_footer">到期後將無法使用網頁版；到期 30 天後，伺服器上的資料將永久刪除。本機資料保留。</string>
     <string name="subscribe_working">正在處理…</string>

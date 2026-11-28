@@ -43,6 +43,8 @@ internal fun UnsubscribedCards(
     statusNote: String?,
     price: String?,
     trialDays: Int?,
+    /** This account\'s subscription has expired: the button reads "Renew". */
+    isRenewal: Boolean,
     canSubscribe: Boolean,
     onSubscribe: () -> Unit,
 ) {
@@ -94,16 +96,18 @@ internal fun UnsubscribedCards(
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SubscribeButton(stringResource(R.string.subscribe_action), canSubscribe, onSubscribe, "accountSubscribe")
+                SubscribeButton(stringResource(if (isRenewal) R.string.subscribe_renew else R.string.subscribe_action), canSubscribe, onSubscribe, "accountSubscribe")
                 if (accountDisplay != null) {
                     Text(
                         stringResource(R.string.subscribed_email, accountDisplay), fontSize = 16.sp, fontWeight = FontWeight.Bold,
                         color = colors.accent, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("accountEmail"),
                     )
-                    Text(
-                        stringResource(R.string.login_email_hint), style = MaterialTheme.typography.bodySmall,
-                        color = colors.secondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-                    )
+                    listOf(R.string.login_email_hint, R.string.login_email_store_hint).forEach { hint ->
+                        Text(
+                            stringResource(hint), style = MaterialTheme.typography.bodySmall,
+                            color = colors.secondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

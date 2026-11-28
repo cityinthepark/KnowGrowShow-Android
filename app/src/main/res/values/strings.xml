@@ -634,11 +634,14 @@
     <string name="subscribe_same_email_hint">If you have subscribed before, sign in with the same email to keep your history.</string>
     <string name="subscribe_account_display">%1$s (%2$s)</string>
     <string name="subscribed_status_title">Subscription active</string>
+    <string name="subscribed_status_expiring">Expiring Soon</string>
+    <string name="subscribe_renew">Renew</string>
     <string name="subscribed_renews_price">Renews on %1$s, %2$s / month</string>
     <string name="subscribed_renews">Renews on %1$s</string>
     <string name="subscribed_ends">Ends on %1$s (will not renew)</string>
     <string name="subscribed_email">Login email: %1$s</string>
     <string name="login_email_hint">Use this same email on all your devices and platforms to stay in one account.</string>
+    <string name="login_email_store_hint">It doesn\'t have to be your Google Play email. Pick an account that\'s easy to sign in with on any platform.</string>
     <string name="subscription_end">End Subscription</string>
     <string name="subscription_end_footer">After it expires you can no longer use the web version. 30 days after expiry the data on the server is permanently deleted. Data on this device is kept.</string>
     <string name="subscribe_working">Working…</string>
