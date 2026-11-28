@@ -19,13 +19,15 @@ import kotlinx.coroutines.launch
  * `obfuscatedAccountId` = the Firebase uid, so the backend can map Google's server notifications back to
  * the account (an arbitrary string up to 64 characters is allowed, unlike Apple's UUID `appAccountToken`).
  * The result is never trusted on the device: the entitlement only changes when the backend writes
- * `subscriptions/{uid}` (with `store: google_play`), which [SubscriptionService] watches.
+ * `subscriptions/{uid}` (with `store: google_play`), which [SubscriptionService] watches. A purchase the
+ * server does not show yet is reported to it ([SubscriptionReporter]).
  */
 @Singleton
 class SubscriptionStore @Inject constructor(
     private val billing: BillingPort,
     private val service: SubscriptionService,
     private val identity: SyncIdentity,
+    private val reporter: SubscriptionReporter,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val _product = MutableStateFlow<SubscriptionProduct?>(null)
@@ -76,6 +78,9 @@ class SubscriptionStore @Inject constructor(
 
         /** The store could not sell it: nothing charged. */
         Unavailable,
+
+        /** This Google account's subscription is in use by another account. */
+        OtherAccount,
     }
 
     suspend fun purchase(activity: Activity, uid: String): PurchaseResult {
@@ -84,7 +89,7 @@ class SubscriptionStore @Inject constructor(
             when (val outcome = billing.purchase(activity, product, uid)) {
                 is PurchaseOutcome.Purchased -> {
                     finish(outcome.purchase)
-                    if (waitForActivation(uid)) PurchaseResult.Active else PurchaseResult.Activating
+                    activate(uid, listOf(outcome.purchase))
                 }
                 PurchaseOutcome.AlreadyOwned -> restore(uid).let { if (it == PurchaseResult.Declined) PurchaseResult.Activating else it }
                 PurchaseOutcome.Pending -> PurchaseResult.Pending
@@ -113,20 +118,27 @@ class SubscriptionStore @Inject constructor(
         val owned = billing.ownedPurchases()
         val paid = owned.filter { !it.isPending }
         paid.forEach { finish(it) }
+        if (paid.isNotEmpty()) return activate(uid, paid, attempts = 3)
         return when {
-            waitForActivation(uid, attempts = if (paid.isEmpty()) 1 else 3) -> PurchaseResult.Active
-            paid.isNotEmpty() -> PurchaseResult.Activating
+            waitForActivation(uid, attempts = 1) -> PurchaseResult.Active
             owned.isNotEmpty() -> PurchaseResult.Pending
             else -> PurchaseResult.Declined
         }
+    }
+
+    /** Google Play has the subscription: tell the backend, then wait for the server record. */
+    private suspend fun activate(uid: String, purchases: List<StorePurchase>, attempts: Int = 8): PurchaseResult {
+        val answers = purchases.map { reporter.report(it.token) }
+        if (ReportResult.OtherAccount in answers && ReportResult.Recorded !in answers) return PurchaseResult.OtherAccount
+        return if (waitForActivation(uid, attempts)) PurchaseResult.Active else PurchaseResult.Activating
     }
 
     private suspend fun finish(purchase: StorePurchase) {
         if (!purchase.acknowledged) billing.acknowledge(purchase.token)
     }
 
-    /** The backend writes the subscription document after Google's notification arrives, so poll briefly. */
-    private suspend fun waitForActivation(uid: String, attempts: Int = 8): Boolean {
+    /** The record is written by the report or by Google's notification, so poll briefly. */
+    private suspend fun waitForActivation(uid: String, attempts: Int): Boolean {
         for (attempt in 0 until attempts) {
             service.refreshFromServer(uid)
             if (service.entitlement.value.subscription?.status == SubscriptionState.Status.Active) return true

@@ -61,6 +61,7 @@ class SubscribeFlowTest {
     private val active = SubscriptionState(SubscriptionState.Status.Active, expiresAt = Instant.parse("2026-12-20T00:00:00Z"), willRenew = true, store = "google_play")
     private val device = TestDevice("a", remote, FakeKeyVault())
     private var signIns = 0
+    private var answer = ReportResult.NotRecorded
 
     init {
         device.identity.uid = null // the test device starts signed in; the person here is not
@@ -73,7 +74,10 @@ class SubscribeFlowTest {
         kind: SubscribeFlow.Kind = SubscribeFlow.Kind.Purchase,
         signIn: suspend () -> Unit = { device.account.linkOrSignIn(credential) },
     ): SubscribeFlow.Outcome {
-        val store = SubscriptionStore(billing, device.subscriptions, device.identity, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)).also { it.pollDelayMs = 0 }
+        val reporter = object : SubscriptionReporter {
+            override suspend fun report(purchaseToken: String) = answer
+        }
+        val store = SubscriptionStore(billing, device.subscriptions, device.identity, reporter, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)).also { it.pollDelayMs = 0 }
         return SubscribeFlow(device.account, store, device.subscriptions, device.identity, clock)
             .run(activity, kind) { signIns++; signIn() }
     }
@@ -177,6 +181,13 @@ class SubscribeFlowTest {
         remote.subscription.onRead = { if (it == 2) remote.subscription.doc = active }
         assertEquals(SubscribeFlow.Outcome.Subscribed, run(SubscribeFlow.Kind.Restore))
         assertEquals("new-uid", device.identity.uid)
+    }
+
+    @Test fun aSubscriptionOfAnotherAccountSignsOutSoTheUserCanChooseAgain() = runTest {
+        billing.owned = listOf(StorePurchase("tok", isPending = false, acknowledged = true))
+        answer = ReportResult.OtherAccount
+        assertEquals(SubscribeFlow.Outcome.OtherAccount, run(SubscribeFlow.Kind.Restore))
+        assertSignedOut()
     }
 
     @Test fun signingInWithoutPayingUploadsNothing() = runTest {

@@ -648,6 +648,7 @@
     <string name="subscribe_message_pending">Waiting for approval. The subscription starts once approved.</string>
     <string name="subscribe_message_activating">Subscription successful. Activating…</string>
     <string name="subscribe_message_nothing_to_restore">No subscription to restore.</string>
+    <string name="subscribe_message_other_account">This Google Play account\'s subscription is in use by another account. Sign in with that account, or cancel it and subscribe again after it ends.</string>
     <string name="account_delete_with_apple">Verify with Apple &amp; delete account</string>
     <string name="choose_account_apple">Continue with Apple</string>
 </resources>

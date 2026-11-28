@@ -7,26 +7,53 @@ import kotlinx.coroutines.tasks.await
 
 /** Tells the backend which Google Play purchase this account owns, so it can check it and fix `subscriptions/{uid}`. */
 interface SubscriptionReporter {
-    /** True when the backend answered (whether or not it changed anything); false when the call failed. */
-    suspend fun report(purchaseToken: String): Boolean
+    suspend fun report(purchaseToken: String): ReportResult
+}
+
+/** What the backend answered to a reported purchase. */
+enum class ReportResult {
+    /** The server record is up to date for this account: read it. */
+    Recorded,
+
+    /** The subscription is in use by another account that still exists. */
+    OtherAccount,
+
+    /** Answered, but nothing was activated (ended, unknown). */
+    NotRecorded,
+
+    /** The call failed. */
+    Failed;
+
+    companion object {
+        /** Response `{ applied, reason? }`. */
+        fun of(response: Any?): ReportResult {
+            val map = response as? Map<*, *> ?: return NotRecorded
+            if (map["applied"] == true) return Recorded
+            return when (map["reason"]) {
+                "up_to_date" -> Recorded
+                "other_account" -> OtherAccount
+                else -> NotRecorded
+            }
+        }
+    }
 }
 
 /**
  * The `syncPlaySubscription` Cloud Function. The app only hands over the purchase token: the backend asks
- * Google Play for the real state and refuses a purchase that was not made by this account, so nothing the
- * device says is trusted (same rule as the purchase flow itself).
+ * Google Play for the real state and never activates a second account for a subscription another existing
+ * account holds, so nothing the device says is trusted (same rule as the purchase flow itself).
  */
 @Singleton
 class CallableSubscriptionReporter @Inject constructor(
     private val bootstrap: FirebaseBootstrap,
 ) : SubscriptionReporter {
-    override suspend fun report(purchaseToken: String): Boolean = try {
-        bootstrap.functions.getHttpsCallable(FUNCTION_NAME).call(mapOf("purchaseToken" to purchaseToken)).await()
-        true
+    override suspend fun report(purchaseToken: String): ReportResult = try {
+        val result = bootstrap.functions.getHttpsCallable(FUNCTION_NAME).call(mapOf("purchaseToken" to purchaseToken)).await()
+        ReportResult.of(result.getData())
     } catch (e: kotlin.coroutines.cancellation.CancellationException) {
         throw e
     } catch (e: Exception) {
-        false
+        ReportResult.Failed
     }
 
     private companion object {

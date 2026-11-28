@@ -46,7 +46,7 @@ class SubscriptionReconciler @Inject constructor(
         if (log.lastReportDay(uid) == today) return
 
         var reached = false
-        for (purchase in owned) if (reporter.report(purchase.token)) reached = true
+        for (purchase in owned) if (reporter.report(purchase.token) != ReportResult.Failed) reached = true
         // A failed call (offline) is not counted, so the next launch tries again.
         if (reached) {
             log.markReported(uid, today)

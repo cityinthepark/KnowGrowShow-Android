@@ -40,6 +40,7 @@ class SubscribeFlow @Inject constructor(
         Pending,
         Activating,
         NothingToRestore,
+        OtherAccount,
     }
 
     /** [signIn] runs only when nobody is signed in. */
@@ -103,11 +104,13 @@ class SubscribeFlow @Inject constructor(
             SubscriptionStore.PurchaseResult.Activating -> Outcome.Activating
             SubscriptionStore.PurchaseResult.Declined -> Outcome.NotCompleted
             SubscriptionStore.PurchaseResult.Unavailable -> Outcome.Unavailable
+            SubscriptionStore.PurchaseResult.OtherAccount -> Outcome.OtherAccount
         }
     }
 
     private companion object {
         const val TAG = "SubscribeFlow"
-        val SIGN_OUT_AFTER = setOf(Outcome.NotCompleted, Outcome.Unavailable, Outcome.NothingToRestore)
+        // OtherAccount too: the user has to be able to choose the original account.
+        val SIGN_OUT_AFTER = setOf(Outcome.NotCompleted, Outcome.Unavailable, Outcome.NothingToRestore, Outcome.OtherAccount)
     }
 }

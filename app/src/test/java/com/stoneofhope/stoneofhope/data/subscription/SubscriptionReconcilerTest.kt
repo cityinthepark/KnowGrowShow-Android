@@ -28,10 +28,11 @@ class SubscriptionReconcilerTest {
 
     private class FakeReporter(var reachable: Boolean = true, val onReport: () -> Unit = {}) : SubscriptionReporter {
         val tokens = mutableListOf<String>()
-        override suspend fun report(purchaseToken: String): Boolean {
+        override suspend fun report(purchaseToken: String): ReportResult {
             tokens += purchaseToken
-            if (reachable) onReport()
-            return reachable
+            if (!reachable) return ReportResult.Failed
+            onReport()
+            return ReportResult.Recorded
         }
     }
 

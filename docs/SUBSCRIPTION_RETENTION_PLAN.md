@@ -159,3 +159,9 @@ KnowGrowShow-Firebase/functions/scripts/subscriptionDemo.sh
 - 注册（登录）成功后，没有有效订阅就弹订阅页：显示价格和周期、自动续费说明、"订阅"按钮（Apple 付款弹窗由用户确认）、"恢复购买"、"管理订阅"。关掉订阅页 = 暂不订阅，账号还在，本机照常用，不同步。
 - 要给新用户免费试用（在 App Store Connect 给订阅设"首次试用"优惠）；试用期内 Apple 的通知把状态写成 `active`，到期未转正就走过期流程。
 - **注意：Apple 的 `appAccountToken` 必须是 UUID，不能直接填 Firebase uid。** 做法：客户端首次购买前生成一个随机 UUID，写入 `users/{uid}/meta/billing`（字段 `appAccountToken`），后端收到 Apple 通知后用这个 token 反查 uid（`collectionGroup('meta')` 查 `appAccountToken`，需要建索引）。Google 的 `obfuscatedAccountId` 是任意字符串（≤64 字符），可以直接填 uid。
+
+## 12. 以商店状态为准（2026-11-27，取代 §10 里“只靠通知”和按账号绑定的写法）
+
+- 是否订阅成功只看商店状态。通知之外：app 可提交订阅（iOS `syncAppStoreSubscription`，Android `syncPlaySubscription`）；后端每天查询 `active` 但已过期的记录（`subscriptionReconcileDaily`），确认没续订才标 `expired`，之后仍按 30 天规则清云端数据。
+- 归属：最近一次购买带的账号 → 服务器记录 `storeSubscriptions` → 提交它的登录用户；已删除的账号不算。订阅属于仍存在的另一个账号时不开通，app 提示用原账号登录或先退订（本次流程里刚登录的账号会登出，账号不删）。换邮箱照常建新账号。
+- 后端细节与 App Store Server API 密钥配置：`KnowGrowShow-Firebase/functions/README.md`。**尚未部署。**

@@ -627,6 +627,7 @@
     <string name="subscribe_message_pending">等待批准中，批准後自動開通</string>
     <string name="subscribe_message_activating">訂閱已成功，正在開通…</string>
     <string name="subscribe_message_nothing_to_restore">沒有找到可恢復的訂閱</string>
+    <string name="subscribe_message_other_account">此 Google 帳號的訂閱正在另一個帳號上使用。請用原帳號登入，或先退訂，到期後再訂閱</string>
     <string name="account_delete_with_apple">用 Apple 驗證並刪除帳號</string>
     <string name="choose_account_apple">使用 Apple 繼續</string>
 </resources>

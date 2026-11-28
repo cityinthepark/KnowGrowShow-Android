@@ -44,6 +44,8 @@ class SubscriptionStoreTest {
     private val vault = FakeKeyVault()
     private val devices = mutableListOf<TestDevice>()
     private val billing = FakeBilling()
+    private var answer = ReportResult.NotRecorded
+    private val reported = mutableListOf<String>()
     private val activity: Activity = Robolectric.buildActivity(Activity::class.java).get()
     private val active = SubscriptionState(SubscriptionState.Status.Active, expiresAt = Instant.parse("2026-12-20T00:00:00Z"), willRenew = true, store = "google_play")
 
@@ -51,7 +53,10 @@ class SubscriptionStoreTest {
 
     private fun store(): Pair<SubscriptionStore, TestDevice> {
         val a = TestDevice("a", remote, vault).also { devices += it }
-        val store = SubscriptionStore(billing, a.subscriptions, a.identity, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
+        val reporter = object : SubscriptionReporter {
+            override suspend fun report(purchaseToken: String): ReportResult { reported += purchaseToken; return answer }
+        }
+        val store = SubscriptionStore(billing, a.subscriptions, a.identity, reporter, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined))
         store.pollDelayMs = 0
         return store to a
     }
@@ -167,6 +172,17 @@ class SubscriptionStoreTest {
 
         billing.owned = emptyList()
         assertEquals(SubscriptionStore.PurchaseResult.Declined, second.restore("user-1"))
+    }
+
+    @Test fun anOwnedSubscriptionIsReportedAndOneOfAnotherAccountSaysSo() = runTest {
+        val (store, _) = store()
+        billing.owned = listOf(StorePurchase("owned", isPending = false, acknowledged = true))
+        answer = ReportResult.OtherAccount
+        assertEquals(SubscriptionStore.PurchaseResult.OtherAccount, store.restore("user-1"))
+        assertEquals(listOf("owned"), reported)
+        assertEquals(ReportResult.OtherAccount, ReportResult.of(mapOf("applied" to false, "reason" to "other_account")))
+        assertEquals(ReportResult.Recorded, ReportResult.of(mapOf("applied" to false, "reason" to "up_to_date")))
+        assertEquals(ReportResult.NotRecorded, ReportResult.of(null))
     }
 
     @Test fun aPurchaseCompletedOutsideThePageIsAcknowledgedAndRefreshed() = runTest {

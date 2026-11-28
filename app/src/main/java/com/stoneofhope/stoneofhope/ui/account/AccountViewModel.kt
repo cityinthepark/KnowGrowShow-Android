@@ -338,5 +338,6 @@ object AccountMessages {
         SubscribeFlow.Outcome.Pending -> R.string.subscribe_message_pending
         SubscribeFlow.Outcome.Activating -> R.string.subscribe_message_activating
         SubscribeFlow.Outcome.NothingToRestore -> R.string.subscribe_message_nothing_to_restore
+        SubscribeFlow.Outcome.OtherAccount -> R.string.subscribe_message_other_account
     }
 }
