@@ -8,7 +8,6 @@ import com.stoneofhope.stoneofhope.data.sync.FakeKeyVault
 import com.stoneofhope.stoneofhope.data.sync.FakeRemoteStore
 import com.stoneofhope.stoneofhope.data.sync.TestDevice
 import java.time.Instant
-import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,17 +55,17 @@ class SubscriptionReconcilerTest {
         billing.owned = listOf(owned)
         val reporter = FakeReporter(onReport = { remote.subscription.doc = active })
         val (reconciler, device) = reconciler(reporter)
-        reconciler.reconcile("user-1", now, ZoneOffset.UTC)
+        reconciler.reconcile("user-1", now)
         assertEquals(listOf("tok-1"), reporter.tokens)
         assertEquals(SubscriptionState.Status.Active, device.subscriptions.entitlement.value.subscription?.status)
-        reconciler.reconcile("user-1", now.plusSeconds(3600), ZoneOffset.UTC)
+        reconciler.reconcile("user-1", now.plusSeconds(3600))
         assertEquals("already active: nothing more to report", listOf("tok-1"), reporter.tokens)
     }
 
     @Test fun anAccountWithoutAPurchaseNeverCallsTheBackend() = runTest {
         val reporter = FakeReporter()
         val (reconciler, _) = reconciler(reporter)
-        reconciler.reconcile("user-1", now, ZoneOffset.UTC)
+        reconciler.reconcile("user-1", now)
         assertEquals(emptyList<String>(), reporter.tokens)
     }
 
@@ -74,7 +73,7 @@ class SubscriptionReconcilerTest {
         billing.owned = listOf(StorePurchase("tok-p", isPending = true, acknowledged = false))
         val reporter = FakeReporter()
         val (reconciler, _) = reconciler(reporter)
-        reconciler.reconcile("user-1", now, ZoneOffset.UTC)
+        reconciler.reconcile("user-1", now)
         assertEquals(emptyList<String>(), reporter.tokens)
     }
 
@@ -83,18 +82,18 @@ class SubscriptionReconcilerTest {
         remote.subscription.doc = active
         val reporter = FakeReporter()
         val (reconciler, _) = reconciler(reporter)
-        reconciler.reconcile("user-1", now, ZoneOffset.UTC)
+        reconciler.reconcile("user-1", now)
         assertEquals(emptyList<String>(), reporter.tokens)
     }
 
-    @Test fun theReportIsTriedOnceADayEvenWhenTheBackendChangesNothing() = runTest {
+    @Test fun theSameDifferenceIsReportedAtMostOnceAnHour() = runTest {
         billing.owned = listOf(owned)
         val reporter = FakeReporter() // answers, but the cloud stays without a subscription
         val (reconciler, _) = reconciler(reporter)
-        reconciler.reconcile("user-1", now, ZoneOffset.UTC)
-        reconciler.reconcile("user-1", now.plusSeconds(3600), ZoneOffset.UTC)
+        reconciler.reconcile("user-1", now)
+        reconciler.reconcile("user-1", now.plusSeconds(600))
         assertEquals(1, reporter.tokens.size)
-        reconciler.reconcile("user-1", now.plusSeconds(86_400), ZoneOffset.UTC)
+        reconciler.reconcile("user-1", now.plusSeconds(3_600))
         assertEquals(2, reporter.tokens.size)
     }
 
@@ -102,8 +101,30 @@ class SubscriptionReconcilerTest {
         billing.owned = listOf(owned)
         val reporter = FakeReporter(reachable = false)
         val (reconciler, _) = reconciler(reporter)
-        reconciler.reconcile("user-1", now, ZoneOffset.UTC)
-        reconciler.reconcile("user-1", now.plusSeconds(60), ZoneOffset.UTC)
+        reconciler.reconcile("user-1", now)
+        reconciler.reconcile("user-1", now.plusSeconds(60))
         assertEquals(2, reporter.tokens.size)
+    }
+
+    @Test fun aCancellationOnTheDeviceIsReported() = runTest {
+        billing.owned = listOf(owned.copy(autoRenewing = false))
+        remote.subscription.doc = active
+        val reporter = FakeReporter()
+        val (reconciler, _) = reconciler(reporter)
+        reconciler.reconcile("user-1", now)
+        assertEquals(listOf("tok-1"), reporter.tokens)
+    }
+
+    @Test fun anExpiryReportsTheLastPurchaseSeen() = runTest {
+        billing.owned = listOf(owned.copy(autoRenewing = true))
+        remote.subscription.doc = active
+        val reporter = FakeReporter()
+        val (reconciler, _) = reconciler(reporter)
+        reconciler.reconcile("user-1", now)
+        billing.owned = emptyList()
+        reconciler.reconcile("user-1", now.plusSeconds(60))
+        assertEquals("still running in the cloud", emptyList<String>(), reporter.tokens)
+        reconciler.reconcile("user-1", Instant.parse("2026-12-21T00:00:00Z"))
+        assertEquals(listOf("tok-1"), reporter.tokens)
     }
 }

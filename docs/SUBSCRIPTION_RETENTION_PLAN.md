@@ -165,3 +165,5 @@ KnowGrowShow-Firebase/functions/scripts/subscriptionDemo.sh
 - 是否订阅成功只看商店状态。通知之外：app 可提交订阅（iOS `syncAppStoreSubscription`，Android `syncPlaySubscription`）；后端每天查询 `active` 但已过期的记录（`subscriptionReconcileDaily`），确认没续订才标 `expired`，之后仍按 30 天规则清云端数据。
 - 归属：最近一次购买带的账号 → 服务器记录 `storeSubscriptions` → 提交它的登录用户；已删除的账号不算。订阅属于仍存在的另一个账号时不开通，app 提示用原账号登录或先退订（本次流程里刚登录的账号会登出，账号不删）。换邮箱照常建新账号。
 - 后端细节与 App Store Server API 密钥配置：`KnowGrowShow-Firebase/functions/README.md`。**尚未部署。**
+
+**app 端主动核对（2026-11-27）**：启动、回到前台（iOS 另加账户页和续订回调）时在本机读商店状态（不联网到我们的后端），与 `subscriptions/{uid}` 不一致（新订阅、续订、取消 / 恢复续订、到期）才上报后端向商店核对，同一差异一小时最多一次。不等商店通知；每日补查仍保留。Google Play 本机不提供到期时间，到期时上报最后一次见过的购买凭证。已取消续订时账户页隐藏“结束订阅”。

@@ -57,9 +57,9 @@ class SyncTriggers @Inject constructor(
                 scope.launch {
                     // Local and account-independent: a pinned note logs each day the app is opened.
                     db.withTransaction { ops.refreshTodayLedgerForPinnedNotes(clock.instant(), ZoneId.systemDefault()) }
-                    val uid = identity.currentAuthUid ?: return@launch
-                    if (full) subscription.fullSyncWhenAllowed(uid) else cloudSync.autoSync(uid)
-                    reconcileSubscription(uid)
+                    identity.currentAuthUid?.let { if (full) subscription.fullSyncWhenAllowed(it) else cloudSync.autoSync(it) }
+                    // Also while sync is paused for an expired subscription.
+                    identity.sessionUid?.let { reconcileSubscription(it) }
                 }
             }
 

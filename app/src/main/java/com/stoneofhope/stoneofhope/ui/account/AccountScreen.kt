@@ -180,7 +180,8 @@ fun AccountScreen(
                         }
                         Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             if (active) {
-                                Card {
+                                // Already cancelled: nothing left to end.
+                                if (entitlement.subscription?.willRenew == true) Card {
                                     TextButton(onClick = manage, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("endSubscription")) {
                                         Text(stringResource(R.string.subscription_end), color = colors.danger, fontSize = 16.sp)
                                     }

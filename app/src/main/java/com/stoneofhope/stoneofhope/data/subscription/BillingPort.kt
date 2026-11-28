@@ -40,7 +40,13 @@ data class SubscriptionProduct(
 )
 
 /** A purchase as the store reports it. */
-data class StorePurchase(val token: String, val isPending: Boolean, val acknowledged: Boolean)
+data class StorePurchase(
+    val token: String,
+    val isPending: Boolean,
+    val acknowledged: Boolean,
+    /** False once cancelled; null when unknown. */
+    val autoRenewing: Boolean? = null,
+)
 
 sealed interface PurchaseOutcome {
     data class Purchased(val purchase: StorePurchase) : PurchaseOutcome
@@ -201,6 +207,7 @@ class PlayBillingPort @Inject constructor(
         token = purchaseToken,
         isPending = purchaseState == Purchase.PurchaseState.PENDING,
         acknowledged = isAcknowledged,
+        autoRenewing = isAutoRenewing,
     )
 
     private companion object {
