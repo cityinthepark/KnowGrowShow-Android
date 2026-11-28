@@ -561,7 +561,6 @@
     <string name="subscribe_action">订阅</string>
     <string name="subscribe_restore">恢复购买</string>
     <string name="subscribe_manage">管理订阅</string>
-    <string name="subscribe_terms">款项从你的 Google Play 账号扣除。除非在当前周期结束前取消，订阅会自动续期。</string>
     <string name="subscribe_other_store">当前订阅来自 %1$s，请在那里管理。</string>
     <string name="subscribe_store_app_store">App Store</string>
     <string name="account_subscription_billing_issue">扣款失败。请在 Google Play 更新付款方式，以保持订阅。</string>
@@ -610,14 +609,15 @@
     <string name="choose_account_subtitle">下一步确认订阅。</string>
     <string name="choose_account_subtitle_restore">请用订阅时的账号登录。</string>
     <string name="choose_account_consent">继续即表示同意%1$s和%2$s。</string>
-    <string name="subscribe_last_email">上次订阅邮箱：%1$s</string>
+    <string name="subscribe_last_email">上次登录邮箱：%1$s</string>
     <string name="subscribe_same_email_hint">订阅过的话，请使用同一个邮箱登录，以保持你的历史记录。</string>
     <string name="subscribe_account_display">%1$s（%2$s）</string>
     <string name="subscribed_status_title">订阅有效</string>
     <string name="subscribed_renews_price">续订日期 %1$s，%2$s / 月</string>
     <string name="subscribed_renews">续订日期 %1$s</string>
     <string name="subscribed_ends">到期日期 %1$s（不再续订）</string>
-    <string name="subscribed_email">订阅邮箱：%1$s</string>
+    <string name="subscribed_email">登录邮箱：%1$s</string>
+    <string name="login_email_hint">在其他设备和平台上用同一个邮箱登录，即是同一个账号。</string>
     <string name="subscription_end">终止订阅</string>
     <string name="subscription_end_footer">到期后将无法访问网页版；到期 30 天后，服务器上的数据将永久删除。本机数据保留。</string>
     <string name="subscribe_working">正在处理…</string>

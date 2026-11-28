@@ -51,12 +51,24 @@ class SubscriptionStore @Inject constructor(
         }
     }
 
+    private val _ownsSubscription = MutableStateFlow(false)
+
+    /** Whether this Google account has a subscription right now (Play does not tell about ended ones). */
+    val ownsSubscription: StateFlow<Boolean> = _ownsSubscription.asStateFlow()
+
     /** Reads the product again every time: whether the free trial is still offered changes after a purchase. */
     suspend fun load() {
         if (loading) return
         loading = true
         try {
             billing.loadProduct(SUBSCRIPTION_PRODUCT_ID)?.let { _product.value = it }
+            _ownsSubscription.value = try {
+                billing.ownedPurchases().isNotEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
         } finally {
             loading = false
         }

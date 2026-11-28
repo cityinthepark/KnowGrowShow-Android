@@ -94,6 +94,7 @@ fun AccountScreen(
     val isAnonymous by viewModel.isAnonymous.collectAsStateWithLifecycle()
     val entitlement by viewModel.subscription.collectAsStateWithLifecycle()
     val product by viewModel.product.collectAsStateWithLifecycle()
+    val ownsSubscription by viewModel.ownsSubscription.collectAsStateWithLifecycle()
     var chooser by rememberSaveable { mutableStateOf<SubscribeFlow.Kind?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var showDeleteSheet by rememberSaveable { mutableStateOf(false) }
@@ -186,7 +187,11 @@ fun AccountScreen(
                                 }
                                 Text(stringResource(R.string.subscription_end_footer), fontSize = 12.sp, lineHeight = 18.sp, color = colors.secondary, textAlign = TextAlign.Center)
                             } else {
-                                UnsubscribedFooter(canRestore = !viewModel.isWorking) { start(SubscribeFlow.Kind.Restore) }
+                                // Nothing to restore for someone who never subscribed: neither this account, nor this
+                                // device, nor this Google account has had a subscription.
+                                val showsRestore = (signedIn != null && entitlement.subscription != null) ||
+                                    viewModel.lastSubscribedAccount() != null || ownsSubscription
+                                UnsubscribedFooter(showsRestore, canRestore = !viewModel.isWorking) { start(SubscribeFlow.Kind.Restore) }
                             }
                             // Also without a subscription: the account stays after one ends, so it must stay deletable.
                             if (signedIn != null && !viewModel.isWorking) {
@@ -302,7 +307,10 @@ private fun SubscribedSummaryCard(
             if (AccountPresentation.billingIssue(entitlement)) {
                 Text(stringResource(R.string.account_subscription_billing_issue), style = MaterialTheme.typography.bodySmall, color = colors.danger)
             }
-            if (accountDisplay != null) SelectionContainer { line(stringResource(R.string.subscribed_email, accountDisplay), "accountEmail") }
+            if (accountDisplay != null) {
+                SelectionContainer { line(stringResource(R.string.subscribed_email, accountDisplay), "accountEmail") }
+                Text(stringResource(R.string.login_email_hint), style = MaterialTheme.typography.bodySmall, color = colors.secondary)
+            }
             if (otherStore != null) line(stringResource(R.string.subscribe_other_store, otherStore))
             // A subscription that is about to end without renewing can be bought again.
             if (showsSubscribe) SubscribeButton(stringResource(R.string.subscribe_action), true, onSubscribe, "accountSubscribe")

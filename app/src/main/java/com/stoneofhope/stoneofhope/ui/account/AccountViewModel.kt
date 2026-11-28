@@ -103,6 +103,8 @@ class AccountViewModel @Inject constructor(
 
     val product = subscriptionStore.product
 
+    val ownsSubscription = subscriptionStore.ownsSubscription
+
     /** Nobody signed in (or half signed out by an unfinished deletion): subscribing starts with the account chooser. */
     val needsAccount: Boolean get() = identity.sessionUid == null
 

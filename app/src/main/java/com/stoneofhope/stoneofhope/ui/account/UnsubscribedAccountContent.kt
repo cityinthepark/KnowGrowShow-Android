@@ -79,7 +79,7 @@ internal fun UnsubscribedCards(
             }
             if (price != null) {
                 Column(
-                    Modifier.fillMaxWidth().background(colors.tint, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 14.dp).testTag("subscribePrice"),
+                    Modifier.fillMaxWidth().testTag("subscribePrice"),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     if (trialDays != null) {
@@ -100,25 +100,28 @@ internal fun UnsubscribedCards(
                         stringResource(R.string.subscribed_email, accountDisplay), style = MaterialTheme.typography.bodySmall,
                         color = colors.secondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("accountEmail"),
                     )
+                    Text(
+                        stringResource(R.string.login_email_hint), style = MaterialTheme.typography.bodySmall,
+                        color = colors.secondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
     }
 }
 
-/** Restore / terms / privacy and the Google Play billing note. */
+/** Restore (only for someone who has subscribed before) / terms / privacy. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun UnsubscribedFooter(canRestore: Boolean, onRestore: () -> Unit) {
+internal fun UnsubscribedFooter(showsRestore: Boolean, canRestore: Boolean, onRestore: () -> Unit) {
     val colors = subscriptionColors
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-            TextButton(onClick = onRestore, enabled = canRestore, modifier = Modifier.testTag("accountRestore")) { Text(stringResource(R.string.subscribe_restore), color = colors.accent) }
+            if (showsRestore) TextButton(onClick = onRestore, enabled = canRestore, modifier = Modifier.testTag("accountRestore")) { Text(stringResource(R.string.subscribe_restore), color = colors.accent) }
             TextButton(onClick = { openUrl(context, TERMS_URL) }) { Text(stringResource(R.string.terms_of_use), color = colors.accent) }
             TextButton(onClick = { openUrl(context, PRIVACY_URL) }) { Text(stringResource(R.string.privacy_policy), color = colors.accent) }
         }
-        Text(stringResource(R.string.subscribe_terms), fontSize = 12.sp, lineHeight = 18.sp, color = colors.secondary, textAlign = TextAlign.Center)
     }
 }
 

@@ -582,7 +582,6 @@
     <string name="subscribe_action">Subscribe</string>
     <string name="subscribe_restore">Restore Purchases</string>
     <string name="subscribe_manage">Manage Subscription</string>
-    <string name="subscribe_terms">Payment is charged to your Google Play account. The subscription renews automatically unless canceled before the end of the current period.</string>
     <string name="subscribe_other_store">Your subscription is through %1$s. Manage it there.</string>
     <string name="subscribe_store_app_store">the App Store</string>
     <string name="account_subscription_billing_issue">Payment failed. Update your payment method in Google Play to keep your subscription.</string>
@@ -631,14 +630,15 @@
     <string name="choose_account_subtitle">Next, confirm the subscription.</string>
     <string name="choose_account_subtitle_restore">Sign in with the account you subscribed with.</string>
     <string name="choose_account_consent">By continuing you agree to the %1$s and %2$s.</string>
-    <string name="subscribe_last_email">Last subscribed email: %1$s</string>
+    <string name="subscribe_last_email">Last login email: %1$s</string>
     <string name="subscribe_same_email_hint">If you have subscribed before, sign in with the same email to keep your history.</string>
     <string name="subscribe_account_display">%1$s (%2$s)</string>
     <string name="subscribed_status_title">Subscription active</string>
     <string name="subscribed_renews_price">Renews on %1$s, %2$s / month</string>
     <string name="subscribed_renews">Renews on %1$s</string>
     <string name="subscribed_ends">Ends on %1$s (will not renew)</string>
-    <string name="subscribed_email">Subscription email: %1$s</string>
+    <string name="subscribed_email">Login email: %1$s</string>
+    <string name="login_email_hint">Use this same email on all your devices and platforms to stay in one account.</string>
     <string name="subscription_end">End Subscription</string>
     <string name="subscription_end_footer">After it expires you can no longer use the web version. 30 days after expiry the data on the server is permanently deleted. Data on this device is kept.</string>
     <string name="subscribe_working">Working…</string>
