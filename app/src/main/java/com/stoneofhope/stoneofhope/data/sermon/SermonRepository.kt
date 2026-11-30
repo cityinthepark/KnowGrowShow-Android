@@ -418,8 +418,7 @@ class SermonRepository @Inject constructor(
         notes.saveNoteFromContent(content, null, anchorChapter = anchorChapter, zone = zone, sermonId = sermonId, anchorPlainNote = chapterNote)
 
     /** iOS `addOCRNoteIfNeeded(_:to: sermon)`: Script text, "vN" resolved against the sermon's chapter. */
-    suspend fun saveScriptText(sermonId: String, text: String, seed: BookChapter?, zone: ZoneId = ZoneId.systemDefault()) {
-        if (SwiftText.trim(text).isEmpty()) return
-        notes.saveNoteFromContent(text, null, anchorChapter = seed, zone = zone, sermonId = sermonId, anchorPlainNote = false)
+    suspend fun saveScriptText(sermonId: String, text: String) {
+        notes.saveCapturedTextNote(text, sermonId = sermonId)
     }
 }

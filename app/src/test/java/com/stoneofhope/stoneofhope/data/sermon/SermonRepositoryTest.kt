@@ -26,6 +26,7 @@ import com.stoneofhope.stoneofhope.data.repository.UserVerseManager
 import com.stoneofhope.stoneofhope.data.settings.BibleVersionPreferences
 import com.stoneofhope.stoneofhope.data.sync.LocalSyncOps
 import com.stoneofhope.stoneofhope.data.sync.MutableClock
+import com.stoneofhope.stoneofhope.ui.sermon.containerNotes
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -312,11 +313,41 @@ class SermonRepositoryTest {
         assertEquals(listOf(s.id, s.id), listOf(anchor.sermonId, reflection.sermonId))
         assertEquals(3, anchor.verseStart)
 
-        // Script text: linked, but not put on the chapter.
-        sermons.saveScriptText(s.id, "[0:05] some words", genesis1, zone)
-        val script = allNotes().single { it.content == "[0:05] some words" }
-        assertEquals(s.id, script.sermonId)
-        assertNull(script.bookOrd)
+    }
+
+    /** iOS `2d523cc`: captured text is one plain note of the sermon, whatever references it holds. */
+    @Test fun capturedTextWithVerseReferenceIsOnePlainSermonNote() = runTest {
+        val s = sermons.createManual("Grace", "Genesis 1", "", null, zone)
+        val text = "Genesis 1:1\nOutline\nv3 light"
+        sermons.saveScriptText(s.id, "  $text\n")
+        sermons.saveScriptText(s.id, " \n ")
+        val note = allNotes().single()
+        assertEquals(NoteType.Note, note.noteType)
+        assertEquals(text, note.content)
+        assertEquals(s.id, note.sermonId)
+        assertEquals(listOf(null, null, null), listOf(note.bookOrd, note.verseStart, note.refKey))
+    }
+
+    /** iOS `2d523cc`: a verse saved on two days shows each reflection once, under its own anchor. */
+    @Test fun sermonPageShowsEachReflectionUnderOneAnchor() = runTest {
+        val s = sermons.createManual("Grace", "Genesis 1", "", null, zone)
+        val genesis1 = BookChapter(1, 1)
+        sermons.saveNote(s.id, "v3 first", genesis1, chapterNote = false, zone = zone)
+        clock.now = clock.now.plusSeconds(86_400)
+        sermons.saveNote(s.id, "v3 second", genesis1, chapterNote = false, zone = zone)
+        val second = allNotes().single { it.content == "Second" }
+        actions.addComment(second.id, "reply", zone)
+        suspend fun page() = containerNotes(db, db.noteDao().observeActive(), zone, listOf("KJV")).first()
+
+        val state = page()
+        assertEquals(listOf(listOf("First"), listOf("Second")), state.cards.map { c -> c.inline.map { it.text } })
+        assertEquals(listOf(1, 1), state.cards.map { it.threadCount })
+        assertEquals(listOf("reply"), state.cards[1].inline.single().replies.map { it.text })
+        assertEquals("Second", state.actionTarget(second.id)?.displayContent)
+
+        // Without its anchors a reflection is listed as itself again.
+        state.cards.forEach { actions.delete(it.note.id) }
+        assertEquals(listOf("First", "Second"), page().cards.map { it.note.content })
     }
 
     /** iOS `456b7e6`: the "Chapter Note" switch is off by default; "v3" and "Hebrews 4:3" save verses either way. */

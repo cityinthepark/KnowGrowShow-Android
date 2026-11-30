@@ -102,7 +102,7 @@ class NoteRepository @Inject constructor(
      * On a sermon / video page every row written carries [sermonId] or [youtubeID] (iOS
      * `saveSeparatedNoteInput(linkToSermon:linkToVideo:)`). With [anchorPlainNote] false the plain note
      * stays off the chapter and [anchorChapter] only resolves "vN" (iOS `addNote(_:to:)` without the
-     * reference field, used for Script text).
+     * reference field).
      */
     suspend fun saveNoteFromContent(
         content: String,
@@ -166,6 +166,22 @@ class NoteRepository @Inject constructor(
             }
             withTag(note, tagName).also { noteDao.upsert(it) }
         }.let(NoteInputSaveResult::Plain)
+    }
+
+    /**
+     * Captured text (photo OCR, video transcript) is saved as it is, as one note of its own: a verse reference
+     * inside it never makes a verse note or a reflection under one (iOS `saveCapturedTextNote`).
+     */
+    suspend fun saveCapturedTextNote(text: String, sermonId: String? = null, youtubeID: String? = null) {
+        val content = SwiftText.trim(text)
+        if (content.isEmpty()) return
+        val now = clock.instant()
+        noteDao.upsert(
+            NoteEntity(
+                id = ObjectIds.newId(), noteType = NoteType.Note, content = content,
+                createdAt = now, updatedAt = now, needsSync = true,
+            ).withVerseLink(sermonId, youtubeID?.let(SwiftText::trim)?.ifEmpty { null }),
+        )
     }
 
     /**

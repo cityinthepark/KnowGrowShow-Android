@@ -195,19 +195,64 @@ fun NoteListCard(
  * a bubble, the text, and when it was written. Nothing is drawn when there are none.
  */
 @Composable
-fun InlineThread(items: List<ThreadItem>, modifier: Modifier = Modifier) {
+fun InlineThread(
+    items: List<ThreadItem>,
+    modifier: Modifier = Modifier,
+    onReflectionMenu: ((String) -> Unit)? = null,
+    onReflectionEdit: (String) -> Unit = {},
+) {
     if (items.isEmpty()) return
     val c = AppTheme.colors
     Column(modifier.testTag("inlineThread"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { item ->
-            Row(Modifier.testTag("inlineComment_${item.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c.neutral90, modifier = Modifier.padding(top = 3.dp).size(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text((if (item.isAnswered) "\uD83D\uDE4C " else "") + item.text, style = textStyle(15, 1.5f), color = c.neutral100)
+            if (item.isReflection && onReflectionMenu != null) {
+                ReflectionRow(item, onMenu = { onReflectionMenu(item.id) }, onEdit = { onReflectionEdit(item.id) })
+            } else {
+                ThreadLine(item)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThreadLine(item: ThreadItem, modifier: Modifier = Modifier) {
+    val c = AppTheme.colors
+    Row(modifier.testTag("inlineComment_${item.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c.neutral90, modifier = Modifier.padding(top = 3.dp).size(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text((if (item.isAnswered) "\uD83D\uDE4C " else "") + item.text, style = textStyle(15, 1.5f), color = c.neutral100)
+            Text(relativeTime(item.createdAt), style = textStyle(11), color = c.neutral90)
+        }
+    }
+}
+
+/**
+ * A reflection under its anchor (iOS `VerseReflectionRow`): a note of its own, so a tap or "⋯" opens a
+ * note's actions and a long press edits it; comments written on it show below it.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReflectionRow(item: ThreadItem, onMenu: () -> Unit, onEdit: () -> Unit) {
+    val c = AppTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            Modifier.fillMaxWidth().combinedClickable(onClick = onMenu, onLongClick = onEdit).testTag("inlineComment_${item.id}"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c.neutral90, modifier = Modifier.padding(top = 3.dp).size(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(item.text, style = textStyle(15, 1.5f), color = c.neutral100)
+                Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(relativeTime(item.createdAt), style = textStyle(11), color = c.neutral90)
+                    if (item.isPinned) Icon(Icons.Filled.PushPin, stringResource(R.string.tile_pinned), tint = c.pinnedTile.foreground, modifier = Modifier.size(13.dp))
+                    if (item.starLevel > 0) StarIcons(item.starLevel, size = 13.dp)
+                    item.tagNames.firstOrNull()?.let { TagPill(it, compact = true, ownerId = item.id) }
+                    Spacer(Modifier.weight(1f))
+                    MoreButton(item.id, onMenu)
                 }
             }
         }
+        item.replies.forEach { ThreadLine(it, Modifier.padding(start = 22.dp)) }
     }
 }
 
@@ -254,7 +299,14 @@ private fun scriptureFill(c: AppColors) = c.noteTypeBibleVerse.copy(alpha = 0.06
 /** A `.bibleVerse` anchor (design §2.3): the verse in full on purple, then "N reflections" and "⋯". */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun VerseAnchorCard(card: NoteCardUi, sectionDay: LocalDate?, onOpen: (() -> Unit)?, onMenu: () -> Unit) {
+fun VerseAnchorCard(
+    card: NoteCardUi,
+    sectionDay: LocalDate?,
+    onOpen: (() -> Unit)?,
+    onMenu: () -> Unit,
+    onReflectionMenu: ((String) -> Unit)? = null,
+    onReflectionEdit: (String) -> Unit = {},
+) {
     val c = AppTheme.colors
     val note = card.note
     CardSurface(Modifier.testTag("noteRow_${note.id}").presetRow(note.id)) {
@@ -271,7 +323,10 @@ fun VerseAnchorCard(card: NoteCardUi, sectionDay: LocalDate?, onOpen: (() -> Uni
                 }
             }
             HorizontalDivider(color = c.noteTypeBibleVerse.copy(alpha = 0.12f))
-            InlineThread(card.inline, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp))
+            InlineThread(
+                card.inline, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
+                onReflectionMenu, onReflectionEdit,
+            )
             Row(Modifier.height(44.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c.neutral90, modifier = Modifier.size(14.dp))
                 Text(threadLabel(isAnchor = true, count = card.threadCount), style = textStyle(12), color = c.neutral90)

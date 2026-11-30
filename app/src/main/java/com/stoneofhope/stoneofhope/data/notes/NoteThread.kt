@@ -23,6 +23,10 @@ data class ThreadItem(
     val linkedAnsweredId: String? = null,
     /** A comment an "Answered" marker folded into: 🙌 on its first line (iOS `TimelineCommentEntry.isAnswered`). */
     val isAnswered: Boolean = false,
+    /** Only a reflection can be pinned. */
+    val isPinned: Boolean = false,
+    /** Comments written on a reflection, shown under it on the sermon and video pages. */
+    val replies: List<ThreadItem> = emptyList(),
 )
 
 /** A comment as a thread item; an "Answered" marker keeps the id of the comment it is paired with. */

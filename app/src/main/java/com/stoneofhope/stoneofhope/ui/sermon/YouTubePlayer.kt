@@ -8,6 +8,7 @@ import android.util.LruCache
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.Image
@@ -54,8 +55,8 @@ import org.json.JSONObject
 
 /**
  * One page's YouTube player (iOS `YouTubePlayerController`). The [WebView] lives here, not in the
- * composable, so turning the phone (or tapping full screen) moves the same player between layouts
- * without reloading it — iOS keeps its `WKWebView` mounted for the same reason.
+ * composable, so a recomposed layout gets the same player back without reloading it — iOS keeps its
+ * `WKWebView` mounted for the same reason.
  */
 @Stable
 class YouTubePlayerState(private val context: Context, val videoID: String, autoplay: Boolean) {
@@ -80,7 +81,15 @@ class YouTubePlayerState(private val context: Context, val videoID: String, auto
         view.settings.domStorageEnabled = true
         view.setBackgroundColor(android.graphics.Color.BLACK)
         view.webChromeClient = WebChromeClient()
-        view.webViewClient = WebViewClient()
+        view.webViewClient = object : WebViewClient() {
+            // The title and YouTube logo drawn on the video are links: they leave for YouTube instead of
+            // loading its site inside the 16:9 box.
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (!request.isForMainFrame) return false
+                openUrl(view.context, request.url.toString())
+                return true
+            }
+        }
         view.addJavascriptInterface(Bridge(), "AndroidBridge")
         // YouTube requires an identifying referrer for embeds in apps; iOS uses its bundle id the same way.
         val origin = "https://" + context.packageName
@@ -178,7 +187,7 @@ fun YouTubePlayerView(state: YouTubePlayerState, thumbnailUrl: String?, modifier
     }
 }
 
-/** The player sized for the portrait page. */
+/** The player sized for the page. */
 fun Modifier.videoAspect(): Modifier = this.fillMaxWidth().aspectRatio(16f / 9f)
 
 private val imageCache = LruCache<String, Bitmap>(24)

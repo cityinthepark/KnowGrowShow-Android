@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.ui.flashcard
 
+import com.stoneofhope.stoneofhope.ui.common.AllowLandscape
 import com.stoneofhope.stoneofhope.ui.notes.numberedVerse
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
@@ -314,6 +315,7 @@ private fun AddFlashCardSheet(viewModel: FlashCardsViewModel, onDismiss: () -> U
 /** One card, reference on the front; tap to flip to the verse; swipe to the next active card. */
 @Composable
 fun FlashCardDetailScreen(onBack: () -> Unit, viewModel: FlashCardsViewModel = hiltViewModel()) {
+    AllowLandscape()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val start = state.cards.firstOrNull { it.id == viewModel.startId }
     // iOS: a completed card is shown alone; otherwise every active card, newest first.
@@ -389,6 +391,7 @@ private fun FlipCard(ui: FlashCardUi) {
  */
 @Composable
 fun FlashCardDeckScreen(onClose: () -> Unit, viewModel: FlashCardsViewModel = hiltViewModel()) {
+    AllowLandscape()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pages = remember(state) {
         val live = state.cards.filter { !it.isArchived }
