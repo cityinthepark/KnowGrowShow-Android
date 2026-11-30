@@ -64,6 +64,7 @@ fun MainScreen(
     onOpenSeries: (seriesId: String) -> Unit,
     onOpenChurch: (churchKey: String) -> Unit,
     onOpenSyncConflicts: () -> Unit,
+    onOpenFeatureGuide: () -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf(MainTab.Today) }
 
@@ -112,7 +113,7 @@ fun MainScreen(
                     onOpenNotes = onOpenNotes,
                     onOpenReview = onOpenReview,
                 )
-                MainTab.Settings -> SettingsTab(onOpenChurch, onOpenSyncConflicts)
+                MainTab.Settings -> SettingsTab(onOpenChurch, onOpenSyncConflicts, onOpenFeatureGuide)
             }
         }
     }

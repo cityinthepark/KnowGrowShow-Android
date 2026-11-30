@@ -33,6 +33,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.stoneofhope.stoneofhope.data.bible.BookChapter
 import com.stoneofhope.stoneofhope.data.flashcard.FlashCards
 import com.stoneofhope.stoneofhope.data.sermon.YouTubeLinkParser
+import com.stoneofhope.stoneofhope.ui.help.DemoVideo
+import com.stoneofhope.stoneofhope.ui.help.FeatureGuideDetailScreen
+import com.stoneofhope.stoneofhope.ui.help.FeatureGuideScreen
 import com.stoneofhope.stoneofhope.ui.sermon.AudioBarViewModel
 import com.stoneofhope.stoneofhope.ui.sermon.CreateVideoSheet
 import com.stoneofhope.stoneofhope.ui.sermon.FloatingAudioBar
@@ -92,6 +95,8 @@ private object Routes {
     const val Main = "main"
     const val Account = "account"
     const val SyncConflicts = "syncConflicts"
+    const val FeatureGuide = "featureGuide"
+    const val FeatureGuideDetail = "featureGuide/{id}"
     const val ComingSoon = "comingSoon/{title}"
     const val FlashCards = "flashCards"
     const val Profile = "profile"
@@ -116,6 +121,8 @@ private object Routes {
     const val SeriesDetail = "seriesDetail/{${SeriesDetailViewModel.ARG_ID}}"
     const val SermonEdit = "sermonEdit/{${SermonViewModel.ARG_ID}}"
     const val Video = "video/{${VideoViewModel.ARG_ID}}?${SermonViewModel.ARG_NOTICE}={${SermonViewModel.ARG_NOTICE}}"
+
+    fun featureGuideDetail(video: DemoVideo) = "featureGuide/${video.id}"
 
     fun tagNotes(id: String) = "tag/$id"
 
@@ -242,6 +249,7 @@ fun KnowGrowShowApp(
                         onOpenSeries = { id -> navController.navigate(Routes.seriesDetail(id)) },
                         onOpenChurch = { key -> navController.navigate(Routes.onlineResource(key)) },
                         onOpenSyncConflicts = { navController.navigate(Routes.SyncConflicts) },
+                        onOpenFeatureGuide = { navController.navigate(Routes.FeatureGuide) },
                     )
                 }
                 composable(
@@ -279,6 +287,17 @@ fun KnowGrowShowApp(
                 }
                 composable(Routes.SyncConflicts) {
                     SyncConflictsScreen(onBack = { navController.popBackStack() })
+                }
+                composable(Routes.FeatureGuide) {
+                    FeatureGuideScreen(
+                        onBack = { navController.popBackStack() },
+                        onOpen = { navController.navigate(Routes.featureGuideDetail(it)) },
+                    )
+                }
+                composable(Routes.FeatureGuideDetail) { entry ->
+                    val video = DemoVideo.entries.firstOrNull { it.id == entry.arguments?.getString("id") } ?: DemoVideo.entries.first()
+                    // Pops only this page, so a second tap on Finish does not leave the list too.
+                    FeatureGuideDetailScreen(video, onBack = { navController.popBackStack(Routes.FeatureGuideDetail, inclusive = true) })
                 }
                 composable(Routes.Account) {
                     AccountScreen(

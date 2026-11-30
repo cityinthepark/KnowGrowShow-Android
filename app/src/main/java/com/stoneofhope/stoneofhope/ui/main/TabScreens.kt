@@ -91,6 +91,7 @@ fun PlaceholderTab(tab: MainTab) {
 fun SettingsTab(
     onOpenChurch: (churchKey: String) -> Unit,
     onOpenSyncConflicts: () -> Unit,
+    onOpenFeatureGuide: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     online: OnlineResourcesViewModel = hiltViewModel(),
 ) {
@@ -166,6 +167,12 @@ fun SettingsTab(
                 }
             },
             modifier = Modifier.testTag("syncConflictsRow").clickable(onClick = onOpenSyncConflicts),
+        )
+        HorizontalDivider(Modifier.padding(horizontal = 20.dp))
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.feature_guide)) },
+            trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
+            modifier = Modifier.testTag("featureGuideRow").clickable(onClick = onOpenFeatureGuide),
         )
         SectionTitle(stringResource(R.string.settings_legal))
         LinkRow(stringResource(R.string.settings_privacy), "settingsPrivacy") { open(LegalUrls.PRIVACY) }

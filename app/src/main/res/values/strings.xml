@@ -3,13 +3,7 @@
     <string name="app_name" translatable="false">StoneOfHope</string>
 
     <!-- Welcome onboarding: same copy as iOS Localizable.strings ("Welcome …" keys). -->
-    <string name="welcome_slide_1_title">Welcome</string>
-    <string name="welcome_slide_1_body">Read Scripture, take notes, and grow in one place — on your device first.</string>
-    <string name="welcome_slide_2_title">Notes &amp; prayer</string>
-    <string name="welcome_slide_2_body">Capture thoughts, prayers, flashcards, and moments tied to God’s Word.</string>
-    <string name="welcome_slide_3_title">Sermons &amp; rhythm</string>
-    <string name="welcome_slide_3_body">Follow series, log sermon notes, and keep a gentle daily rhythm.</string>
-    <string name="welcome_swipe_hint">Swipe to continue</string>
+    <string name="welcome_continue">Continue</string>
     <string name="welcome_sync_choice_headline">Choose an option</string>
     <string name="welcome_sync_choice_register">Subscribe to share data across devices</string>
     <string name="welcome_sync_choice_or">or</string>
@@ -654,4 +648,35 @@
     <string name="subscribe_message_other_account">This Google Play account\'s subscription is in use by another account. Sign in with that account, or cancel it and subscribe again after it ends.</string>
     <string name="account_delete_with_apple">Verify with Apple &amp; delete account</string>
     <string name="choose_account_apple">Continue with Apple</string>
+    <string name="feature_guide">Feature Guide</string>
+    <string name="demo_replay">Replay</string>
+    <string name="demo_finish">Finish</string>
+    <!-- File suffix of this language's demo clips (assets/demo). -->
+    <string name="demo_video_suffix"></string>
+    <string name="demo_sermon_verse_title">Quickly add verses in a sermon</string>
+    <string name="demo_sermon_verse_desc">Once a sermon has its chapter, type v3 to add verse 3.</string>
+    <string name="demo_photo_ocr_title">Add a photo, get its text</string>
+    <string name="demo_photo_ocr_desc">Add a photo to a note, and its text is captured automatically.</string>
+    <string name="demo_chapter_sermons_title">Past sermons on this chapter</string>
+    <string name="demo_chapter_sermons_desc">Find earlier sermons on the chapter you are reading.</string>
+    <string name="demo_script_title">Turn captions into notes</string>
+    <string name="demo_script_desc">Turn video captions into notes.</string>
+    <string name="demo_youtube_sermon_title">YouTube link to sermon</string>
+    <string name="demo_youtube_sermon_desc">Paste a YouTube link to create a sermon.</string>
+    <string name="demo_church_import_title">Import church sermons</string>
+    <string name="demo_church_import_desc">Import your church\'s sermons.</string>
+    <string name="demo_quick_add_title">Quick add</string>
+    <string name="demo_quick_add_desc">Add notes fast from the Today page.</string>
+    <string name="demo_flashcard_title">Flashcard from a verse</string>
+    <string name="demo_flashcard_desc">Make a flashcard from a verse.</string>
+    <string name="demo_answered_prayer_title">Mark prayers answered</string>
+    <string name="demo_answered_prayer_desc">Mark a prayer as answered.</string>
+    <string name="demo_pinned_title">Pin a note</string>
+    <string name="demo_pinned_desc">Pin a note so it stays on Today.</string>
+    <string name="demo_moments_title">Moments</string>
+    <string name="demo_moments_desc">Look back on your moments.</string>
+    <string name="demo_reading_progress_title">Reading by books</string>
+    <string name="demo_reading_progress_desc">See your reading progress by book.</string>
+    <string name="demo_verse_input_title">3 ways to add verses fast</string>
+    <string name="demo_verse_input_desc">Type the full book name, an abbreviation, or pick from the book list.</string>
 </resources>

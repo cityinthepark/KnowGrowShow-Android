@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="welcome_slide_1_title">歡迎</string>
-    <string name="welcome_slide_1_body">讀經、筆記、成長——先從本機開始，資料都在你的裝置上。</string>
-    <string name="welcome_slide_2_title">筆記與禱告</string>
-    <string name="welcome_slide_2_body">記錄想法、禱告、記憶卡，以及與神話語相連的時刻。</string>
-    <string name="welcome_slide_3_title">講道與節奏</string>
-    <string name="welcome_slide_3_body">跟進系列、寫講道筆記，並保持溫和的日常節奏。</string>
-    <string name="welcome_swipe_hint">滑動繼續</string>
+    <string name="welcome_continue">繼續</string>
     <string name="welcome_sync_choice_headline">請選擇</string>
     <string name="welcome_sync_choice_register">訂閱以在多台裝置間共享資料</string>
     <string name="welcome_sync_choice_or">或</string>
@@ -633,4 +627,35 @@
     <string name="subscribe_message_other_account">此 Google 帳號的訂閱正在另一個帳號上使用。請用原帳號登入，或先退訂，到期後再訂閱</string>
     <string name="account_delete_with_apple">用 Apple 驗證並刪除帳號</string>
     <string name="choose_account_apple">使用 Apple 繼續</string>
+    <string name="feature_guide">功能說明</string>
+    <string name="demo_replay">重播</string>
+    <string name="demo_finish">完成</string>
+    <!-- File suffix of this language's demo clips (assets/demo). -->
+    <string name="demo_video_suffix">_zh-Hant</string>
+    <string name="demo_sermon_verse_title">講道中快速加經文</string>
+    <string name="demo_sermon_verse_desc">講道設好章節後，輸入 v3 就能加入第 3 節。</string>
+    <string name="demo_photo_ocr_title">拍張照片，擷取文字</string>
+    <string name="demo_photo_ocr_desc">為筆記加入照片，圖中的文字會自動擷取出來。</string>
+    <string name="demo_chapter_sermons_title">回顧本章講道</string>
+    <string name="demo_chapter_sermons_desc">讀到哪一章，就能找到這一章以前的講道。</string>
+    <string name="demo_script_title">把字幕轉成筆記</string>
+    <string name="demo_script_desc">把影片字幕轉成筆記。</string>
+    <string name="demo_youtube_sermon_title">YouTube 連結轉講道</string>
+    <string name="demo_youtube_sermon_desc">貼上 YouTube 連結即可建立講道。</string>
+    <string name="demo_church_import_title">匯入教會講道</string>
+    <string name="demo_church_import_desc">匯入你教會的講道。</string>
+    <string name="demo_quick_add_title">快速新增</string>
+    <string name="demo_quick_add_desc">在今天頁面快速加入筆記。</string>
+    <string name="demo_flashcard_title">經文加閃卡</string>
+    <string name="demo_flashcard_desc">從經文製作閃卡。</string>
+    <string name="demo_answered_prayer_title">標記禱告已應允</string>
+    <string name="demo_answered_prayer_desc">把禱告標記為已應允。</string>
+    <string name="demo_pinned_title">置頂筆記</string>
+    <string name="demo_pinned_desc">置頂筆記，讓它一直留在今天頁面。</string>
+    <string name="demo_moments_title">時刻</string>
+    <string name="demo_moments_desc">回顧你的時刻。</string>
+    <string name="demo_reading_progress_title">按書卷看讀經進度</string>
+    <string name="demo_reading_progress_desc">按書卷查看讀經進度。</string>
+    <string name="demo_verse_input_title">3個方法快速加經文</string>
+    <string name="demo_verse_input_desc">輸入完整書卷名、縮寫，或從書卷列表選擇。</string>
 </resources>

@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="welcome_slide_1_title">欢迎</string>
-    <string name="welcome_slide_1_body">读经、笔记、成长——先从本机开始，一切数据都在你的设备上。</string>
-    <string name="welcome_slide_2_title">笔记与祷告</string>
-    <string name="welcome_slide_2_body">记录想法、祷告、记忆卡，以及与神话语相连的时刻。</string>
-    <string name="welcome_slide_3_title">讲道与节奏</string>
-    <string name="welcome_slide_3_body">跟进系列、写讲道笔记，并保持温和的日常节奏。</string>
-    <string name="welcome_swipe_hint">滑动继续</string>
+    <string name="welcome_continue">继续</string>
     <string name="welcome_sync_choice_headline">请选择</string>
     <string name="welcome_sync_choice_register">订阅以在多台设备间共享数据</string>
     <string name="welcome_sync_choice_or">或</string>
@@ -633,4 +627,35 @@
     <string name="subscribe_message_other_account">此 Google 账号的订阅正在另一个账号上使用。请用原账号登录，或先退订，到期后再订阅</string>
     <string name="account_delete_with_apple">用 Apple 验证并删除账号</string>
     <string name="choose_account_apple">通过 Apple 继续</string>
+    <string name="feature_guide">功能说明</string>
+    <string name="demo_replay">重播</string>
+    <string name="demo_finish">完成</string>
+    <!-- File suffix of this language's demo clips (assets/demo). -->
+    <string name="demo_video_suffix">_zh-Hans</string>
+    <string name="demo_sermon_verse_title">讲道中快速加经文</string>
+    <string name="demo_sermon_verse_desc">讲道设好章节后，输入 v3 就能添加第 3 节。</string>
+    <string name="demo_photo_ocr_title">拍张照片，提取文字</string>
+    <string name="demo_photo_ocr_desc">给笔记添加照片，图中的文字会自动提取出来。</string>
+    <string name="demo_chapter_sermons_title">回顾本章讲道</string>
+    <string name="demo_chapter_sermons_desc">读到哪一章，就能找到这一章以前的讲道。</string>
+    <string name="demo_script_title">把字幕转成笔记</string>
+    <string name="demo_script_desc">把视频字幕转成笔记。</string>
+    <string name="demo_youtube_sermon_title">YouTube 链接转讲道</string>
+    <string name="demo_youtube_sermon_desc">粘贴 YouTube 链接即可创建讲道。</string>
+    <string name="demo_church_import_title">导入教会讲道</string>
+    <string name="demo_church_import_desc">导入你教会的讲道。</string>
+    <string name="demo_quick_add_title">快捷添加</string>
+    <string name="demo_quick_add_desc">在今天页面快速添加笔记。</string>
+    <string name="demo_flashcard_title">经文加闪卡</string>
+    <string name="demo_flashcard_desc">从经文制作闪卡。</string>
+    <string name="demo_answered_prayer_title">标记祷告已应允</string>
+    <string name="demo_answered_prayer_desc">把祷告标记为已应允。</string>
+    <string name="demo_pinned_title">置顶笔记</string>
+    <string name="demo_pinned_desc">置顶笔记，让它一直留在今天页面。</string>
+    <string name="demo_moments_title">时刻</string>
+    <string name="demo_moments_desc">回顾你的时刻。</string>
+    <string name="demo_reading_progress_title">按书卷看读经进度</string>
+    <string name="demo_reading_progress_desc">按书卷查看读经进度。</string>
+    <string name="demo_verse_input_title">3个方法快速加经文</string>
+    <string name="demo_verse_input_desc">输入完整书卷名、缩写，或从书卷列表选择。</string>
 </resources>
