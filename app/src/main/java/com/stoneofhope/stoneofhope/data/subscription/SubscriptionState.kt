@@ -152,6 +152,16 @@ object SubscriptionPurchaseRules {
         }
     }
 
+    /** How close to its end a subscription that will not renew is called "Expiring Soon". */
+    const val EXPIRING_SOON_DAYS = 30
+
+    /** Not renewing and ending within [EXPIRING_SOON_DAYS] (iOS `SubscriptionEntitlement.isExpiringSoon`). */
+    fun isExpiringSoon(entitlement: SubscriptionEntitlement, now: Instant): Boolean {
+        val state = entitlement.subscription ?: return false
+        val end = state.expiresAt ?: return false
+        return !state.willRenew && end.toEpochMilli() - now.toEpochMilli() <= EXPIRING_SOON_DAYS * 86_400_000L
+    }
+
     /** The store name of an active subscription bought somewhere other than Google Play (null otherwise). */
     fun otherStore(entitlement: SubscriptionEntitlement): OtherStore? {
         val state = entitlement.subscription ?: return null

@@ -285,8 +285,8 @@ private fun SubscribedSummaryCard(
     onManage: () -> Unit,
 ) {
     val colors = subscriptionColors
-    // Cancelled: still running, but it ends and does not renew.
-    val expiring = entitlement.subscription?.willRenew == false
+    // Cancelled and ending soon.
+    val expiring = SubscriptionPurchaseRules.isExpiringSoon(entitlement, Instant.now())
     @Composable
     fun line(text: String, tag: String? = null) {
         Text(text, fontSize = 14.sp, lineHeight = 22.sp, color = colors.text, modifier = if (tag != null) Modifier.testTag(tag) else Modifier)

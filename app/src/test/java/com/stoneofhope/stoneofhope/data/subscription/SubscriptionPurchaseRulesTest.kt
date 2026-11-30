@@ -36,6 +36,16 @@ class SubscriptionPurchaseRulesTest {
         assertTrue("not renewing, past the end but not yet expired by the backend", can(active(-1, willRenew = false)))
     }
 
+    @Test fun expiringSoonOnlyWhenNotRenewingAndWithin30Days() {
+        fun soon(e: SubscriptionEntitlement) = SubscriptionPurchaseRules.isExpiringSoon(e, now)
+        assertTrue(soon(active(30, willRenew = false)))
+        assertTrue(soon(active(-1, willRenew = false)))
+        assertFalse(soon(active(31, willRenew = false)))
+        assertFalse(soon(active(null, willRenew = false)))
+        assertFalse("auto-renewing", soon(active(2)))
+        assertFalse(soon(SubscriptionEntitlement.None))
+    }
+
     @Test fun anotherStoresSubscriptionIsNamed() {
         assertNull(SubscriptionPurchaseRules.otherStore(active(60)))
         assertNull("no store recorded", SubscriptionPurchaseRules.otherStore(active(60, store = null)))
