@@ -284,6 +284,7 @@
     <string name="sermon_play_audio">播放音訊</string>
     <string name="sermon_open_pdf">開啟 PDF</string>
     <string name="script_capture">字幕</string>
+    <string name="script_captured">已記錄字幕</string>
     <string name="script_saved">已存到筆記。</string>
     <string name="note_sheet_chapter_note">章節筆記</string>
     <string name="verse_text_offline">現在沒有行動網路或 Wi-Fi，拿不到經文。請開啟其中一個，經文會自動補上。</string>

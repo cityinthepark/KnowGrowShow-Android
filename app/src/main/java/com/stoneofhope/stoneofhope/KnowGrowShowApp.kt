@@ -184,7 +184,7 @@ fun KnowGrowShowApp(
     val backStack by navController.currentBackStackEntryAsState()
     val audio by audioBar.state.collectAsStateWithLifecycle()
     // On pushed pages the audio bar sits below the page (MainScreen puts it above the tab bar).
-    val barBelowPage = audio.visible && backStack?.destination?.route.let { it != null && it != Routes.Main && it != Routes.Welcome }
+    val barBelowPage = audio.visible && !com.stoneofhope.stoneofhope.ui.sermon.VideoFullScreenState.active && backStack?.destination?.route.let { it != null && it != Routes.Main && it != Routes.Welcome }
     val share by IncomingShare.pending.collectAsStateWithLifecycle()
     // Tapping the "subscription ended" notification opens the Account page (not before the Welcome choice).
     val openAccount by com.stoneofhope.stoneofhope.data.subscription.OpenAccountRequest.pending.collectAsStateWithLifecycle()

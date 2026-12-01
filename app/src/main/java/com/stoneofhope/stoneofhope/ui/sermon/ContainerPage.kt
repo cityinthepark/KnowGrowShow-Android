@@ -1,5 +1,24 @@
 package com.stoneofhope.stoneofhope.ui.sermon
 
+import android.app.Activity
+import android.content.ContextWrapper
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.stoneofhope.stoneofhope.ui.common.AllowLandscape
+import kotlinx.coroutines.delay
 import com.stoneofhope.stoneofhope.ui.notes.NoteActionTarget
 import com.stoneofhope.stoneofhope.data.notes.CompactSummary
 import com.stoneofhope.stoneofhope.ui.notes.Sub
@@ -178,6 +197,18 @@ private fun newCameraFile(context: Context): File {
 /** What the Script button reports. */
 enum class ScriptResult { Saved, NoTranscript }
 
+/** A phone turned sideways on a page with a video shows just the video; tablets keep the page. */
+fun isVideoFullScreen(hasVideo: Boolean, smallestWidthDp: Int, landscape: Boolean): Boolean =
+    hasVideo && smallestWidthDp < 600 && landscape
+
+/** Lets the app drop its own bars (the audio bar) while a video fills the screen. */
+object VideoFullScreenState {
+    var active by mutableStateOf(false)
+}
+
+private const val FULL_SCREEN_BUTTONS_MILLIS = 5_000L
+private const val FULL_SCREEN_BANNER_MILLIS = 2_000L
+
 /** iOS `verseTextUnavailable` (userInfo "offline"): why a just-saved verse has no text yet. */
 enum class VerseTextNotice { Offline, Unavailable }
 
@@ -186,10 +217,10 @@ private const val VERSE_NOTICE_MILLIS = 6_000L
 
 /**
  * iOS `ContainerNoteListView`, shared by the sermon and video pages: the inline video (full screen when
- * the phone is turned, as on iOS, or with the full-screen button), the page's info bar, the notes, and
- * "＋" for a new note. iOS also has camera / photo / frame capture here; those come with images later.
+ * the phone is turned), the page's info bar, the notes, and "＋" for a new note. iOS also has frame
+ * capture over the video.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ContainerPage(
     title: String,
@@ -229,6 +260,32 @@ fun ContainerPage(
     val verseUnavailable = stringResource(R.string.verse_text_unavailable)
     val imageFailed = stringResource(R.string.image_add_failed)
     val noCamera = stringResource(R.string.camera_unavailable)
+    val scriptCaptured = stringResource(R.string.script_captured)
+
+    val configuration = LocalConfiguration.current
+    val fullScreen = isVideoFullScreen(
+        hasVideo = player != null,
+        smallestWidthDp = configuration.smallestScreenWidthDp,
+        landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+    )
+    // Rotation is held in portrait while something is being typed or picked.
+    if (player != null && !sheetOpen && !durationOpen && noteActions.noteId == null && !WindowInsets.isImeVisible) AllowLandscape()
+    var banner by remember { mutableStateOf<String?>(null) }
+    var showNewest by remember { mutableStateOf(false) }
+    LaunchedEffect(banner) {
+        if (banner != null) {
+            delay(FULL_SCREEN_BANNER_MILLIS)
+            banner = null
+        }
+    }
+    LaunchedEffect(fullScreen, showNewest) {
+        // A note captured in full screen is shown when the list comes back.
+        if (!fullScreen && showNewest) {
+            listState.scrollToItem(notes.cards.size)
+            showNewest = false
+        }
+    }
+    if (fullScreen) FullScreenEffect()
 
     // Photos: the picker needs no permission; the camera app writes into a file we hand it (no permission either).
     val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS_AT_ONCE)) { uris ->
@@ -257,8 +314,8 @@ fun ContainerPage(
     }
 
     Box(Modifier.fillMaxSize().background(c.pageBackground)) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            TopAppBar(
+        Column(if (fullScreen) Modifier.fillMaxSize().background(Color.Black) else Modifier.fillMaxSize().safeDrawingPadding()) {
+            if (!fullScreen) TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f, fill = false))
@@ -275,76 +332,99 @@ fun ContainerPage(
                 windowInsets = androidx.compose.foundation.layout.WindowInsets(0),
             )
             if (player != null) {
-                YouTubePlayerView(player, thumbnailUrl, Modifier.videoAspect())
-                VideoToolsRow(
-                    videoID = player.videoID,
-                    onScript = {
-                        val result = onScript(player.currentTime())
-                        scope.launch { snackbar.showSnackbar(if (result == ScriptResult.Saved) scriptSaved else scriptNone) }
-                    },
-                )
-            }
-            infoBar()
-            HorizontalDivider(color = c.neutral20)
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth().testTag("containerNotes"),
-            ) {
-                items(notes.cards, key = { it.note.id }) { card ->
-                    VerseBackfillEffect(card, isOnline, onBackfillVerse)
-                    if (card.isAnchor) {
-                        VerseAnchorCard(
-                            card, sectionDay, onOpen = null, onMenu = { noteActions.open(card.note.id) },
-                            onReflectionMenu = noteActions::open,
-                            onReflectionEdit = { noteActions.openSub(it, Sub.Edit) },
-                        )
-                    } else {
-                        NoteListCard(
-                            card = card, sectionDay = sectionDay, maxLines = Int.MAX_VALUE, verseExpanded = false, verseBlocks = emptyList(),
-                            onOpen = null, onMenu = { noteActions.open(card.note.id) },
-                            onToggleVerse = {},
-                        )
-                    }
+                // One call for both layouts, so rotating keeps the same player and position.
+                YouTubePlayerView(player, thumbnailUrl, if (fullScreen) Modifier.fillMaxSize().displayCutoutPadding() else Modifier.videoAspect())
+                if (!fullScreen) {
+                    VideoToolsRow(
+                        videoID = player.videoID,
+                        onScript = {
+                            val result = onScript(player.currentTime())
+                            scope.launch { snackbar.showSnackbar(if (result == ScriptResult.Saved) scriptSaved else scriptNone) }
+                        },
+                    )
                 }
-                if (notes.loaded && notes.cards.isEmpty()) {
-                    item(key = "empty") {
-                        Text(
-                            stringResource(R.string.sermon_notes_empty), style = textStyle(15), color = c.neutral90,
-                            modifier = Modifier.fillMaxWidth().padding(top = 32.dp).testTag("containerEmpty"),
-                        )
+            }
+            if (!fullScreen) {
+                infoBar()
+                HorizontalDivider(color = c.neutral20)
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("containerNotes"),
+                ) {
+                    items(notes.cards, key = { it.note.id }) { card ->
+                        VerseBackfillEffect(card, isOnline, onBackfillVerse)
+                        if (card.isAnchor) {
+                            VerseAnchorCard(
+                                card, sectionDay, onOpen = null, onMenu = { noteActions.open(card.note.id) },
+                                onReflectionMenu = noteActions::open,
+                                onReflectionEdit = { noteActions.openSub(it, Sub.Edit) },
+                            )
+                        } else {
+                            NoteListCard(
+                                card = card, sectionDay = sectionDay, maxLines = Int.MAX_VALUE, verseExpanded = false, verseBlocks = emptyList(),
+                                onOpen = null, onMenu = { noteActions.open(card.note.id) },
+                                onToggleVerse = {},
+                            )
+                        }
+                    }
+                    if (notes.loaded && notes.cards.isEmpty()) {
+                        item(key = "empty") {
+                            Text(
+                                stringResource(R.string.sermon_notes_empty), style = textStyle(15), color = c.neutral90,
+                                modifier = Modifier.fillMaxWidth().padding(top = 32.dp).testTag("containerEmpty"),
+                            )
+                        }
                     }
                 }
             }
         }
-        FloatingActionButton(
-            onClick = { sheetOpen = true },
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).testTag("containerAddNote"),
-        ) { Icon(Icons.Filled.Add, stringResource(R.string.new_note)) }
-        Row(
-            Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SmallFloatingActionButton(
-                onClick = {
-                    val file = newCameraFile(context)
-                    cameraFile = file.path
-                    try {
-                        takePhoto.launch(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
-                    } catch (_: ActivityNotFoundException) {
-                        cameraFile = null
-                        scope.launch { snackbar.showSnackbar(noCamera) }
-                    }
+        if (fullScreen && player != null) {
+            FullScreenVideoTools(
+                player = player,
+                onScript = {
+                    val saved = onScript(player.currentTime()) == ScriptResult.Saved
+                    if (saved) showNewest = true
+                    banner = if (saved) scriptCaptured else scriptNone
                 },
-                modifier = Modifier.testTag("containerCamera"),
-            ) { Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.take_photo)) }
-            SmallFloatingActionButton(
-                onClick = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                modifier = Modifier.testTag("containerGallery"),
-            ) { Icon(Icons.Outlined.PhotoLibrary, stringResource(R.string.choose_photos)) }
+            )
+            banner?.let {
+                Surface(
+                    shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.7f), contentColor = Color.White,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp).testTag("fullScreenBanner"),
+                ) { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
+        if (!fullScreen) {
+            FloatingActionButton(
+                onClick = { sheetOpen = true },
+                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).testTag("containerAddNote"),
+            ) { Icon(Icons.Filled.Add, stringResource(R.string.new_note)) }
+            Row(
+                Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SmallFloatingActionButton(
+                    onClick = {
+                        val file = newCameraFile(context)
+                        cameraFile = file.path
+                        try {
+                            takePhoto.launch(FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file))
+                        } catch (_: ActivityNotFoundException) {
+                            cameraFile = null
+                            scope.launch { snackbar.showSnackbar(noCamera) }
+                        }
+                    },
+                    modifier = Modifier.testTag("containerCamera"),
+                ) { Icon(Icons.Outlined.PhotoCamera, stringResource(R.string.take_photo)) }
+                SmallFloatingActionButton(
+                    onClick = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    modifier = Modifier.testTag("containerGallery"),
+                ) { Icon(Icons.Outlined.PhotoLibrary, stringResource(R.string.choose_photos)) }
+            }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
+        }
     }
 
     if (sheetOpen) {
@@ -378,6 +458,71 @@ private fun VideoToolsRow(videoID: String, onScript: suspend () -> Unit) {
         )
         Spacer(Modifier.weight(1f))
         IconButton(onClick = { openUrl(context, YouTubeLinkParser.watchUrl(videoID)) }) {
+            Icon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.open_in_youtube))
+        }
+    }
+}
+
+/** Hides the system bars while the video fills the screen. */
+@Composable
+private fun FullScreenEffect() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        VideoFullScreenState.active = true
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+            VideoFullScreenState.active = false
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * Script and open in YouTube on the full-screen video: shown for a few seconds after each touch, at the
+ * right edge where the YouTube player has no controls of its own.
+ */
+@Composable
+private fun BoxScope.FullScreenVideoTools(player: YouTubePlayerState, onScript: suspend () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
+    var visible by remember { mutableStateOf(true) }
+    DisposableEffect(player) {
+        player.onTouched = { touches++ }
+        onDispose { player.onTouched = {} }
+    }
+    LaunchedEffect(touches, busy) {
+        visible = true
+        if (!busy) {
+            delay(FULL_SCREEN_BUTTONS_MILLIS)
+            visible = false
+        }
+    }
+    if (!visible) return
+    val colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.55f), contentColor = Color.White)
+    Column(
+        Modifier.align(Alignment.CenterEnd).displayCutoutPadding().padding(end = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        IconButton(
+            onClick = { if (!busy) scope.launch { busy = true; try { onScript() } finally { busy = false } } },
+            colors = colors,
+            modifier = Modifier.testTag("fullScreenScript"),
+        ) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            else Icon(Icons.Outlined.Subtitles, stringResource(R.string.script_capture))
+        }
+        IconButton(onClick = { openUrl(context, YouTubeLinkParser.watchUrl(player.videoID)) }, colors = colors) {
             Icon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.open_in_youtube))
         }
     }

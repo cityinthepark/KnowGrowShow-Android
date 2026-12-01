@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -68,9 +69,12 @@ class YouTubePlayerState(private val context: Context, val videoID: String, auto
 
     private var webView: WebView? = null
 
+    /** A finger came down on the player; the full-screen buttons show again. */
+    var onTouched: () -> Unit = {}
+
     fun activate() { isActive = true }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     internal fun webView(): WebView = webView ?: WebView(context).also { view ->
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         // With the wrap-content height AndroidView would give it, WebView lays the page out at height 0
@@ -81,6 +85,11 @@ class YouTubePlayerState(private val context: Context, val videoID: String, auto
         view.settings.domStorageEnabled = true
         view.setBackgroundColor(android.graphics.Color.BLACK)
         view.webChromeClient = WebChromeClient()
+        // Only observes: the player still gets every touch.
+        view.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) onTouched()
+            false
+        }
         view.webViewClient = object : WebViewClient() {
             // The title and YouTube logo drawn on the video are links: they leave for YouTube instead of
             // loading its site inside the 16:9 box.
