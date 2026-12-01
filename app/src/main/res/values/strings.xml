@@ -632,12 +632,12 @@
     <string name="subscribe_renew">Renew</string>
     <string name="subscribed_renews_price">Renews on %1$s, %2$s / month</string>
     <string name="subscribed_renews">Renews on %1$s</string>
-    <string name="subscribed_ends">Ends on %1$s (will not renew)</string>
+    <string name="subscribed_ends">Ends on %1$s (auto-renew off)</string>
     <string name="subscribed_email">Login email: %1$s</string>
     <string name="login_email_hint">Use this same email on all your devices and platforms to stay in one account.</string>
     <string name="login_email_store_hint">It doesn\'t have to be your Google Play email. Pick an account that\'s easy to sign in with on any platform.</string>
     <string name="subscription_end">End Subscription</string>
-    <string name="subscription_end_footer">After it expires you can no longer use the web version. 30 days after expiry the data on the server is permanently deleted. Data on this device is kept.</string>
+    <string name="subscription_end_footer">After your subscription expires, the web version will no longer be available. You can still use the app on this device, with no changes.</string>
     <string name="subscribe_working">Working…</string>
     <string name="subscribe_message_sign_in_failed">Sign-in didn\'t work. Please try again.</string>
     <string name="subscribe_message_not_completed">The subscription wasn\'t completed. You were not charged.</string>

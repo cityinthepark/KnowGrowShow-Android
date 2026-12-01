@@ -611,12 +611,12 @@
     <string name="subscribe_renew">续订</string>
     <string name="subscribed_renews_price">续订日期 %1$s，%2$s / 月</string>
     <string name="subscribed_renews">续订日期 %1$s</string>
-    <string name="subscribed_ends">到期日期 %1$s（不再续订）</string>
+    <string name="subscribed_ends">到期日期 %1$s（自动续订已关闭）</string>
     <string name="subscribed_email">登录邮箱：%1$s</string>
     <string name="login_email_hint">在其他设备和平台上用同一个邮箱登录，即是同一个账号。</string>
     <string name="login_email_store_hint">不一定要用你的 Google Play 邮箱，选一个方便跨平台登录的账号即可。</string>
     <string name="subscription_end">终止订阅</string>
-    <string name="subscription_end_footer">到期后将无法访问网页版；到期 30 天后，服务器上的数据将永久删除。本机数据保留。</string>
+    <string name="subscription_end_footer">订阅到期后将无法使用网页版。本机上的 app 仍可照常使用。</string>
     <string name="subscribe_working">正在处理…</string>
     <string name="subscribe_message_sign_in_failed">登录没有成功，请再试一次</string>
     <string name="subscribe_message_not_completed">订阅未完成，没有扣款</string>
