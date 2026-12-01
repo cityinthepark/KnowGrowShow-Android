@@ -244,8 +244,8 @@ class SermonViewModel @Inject constructor(
     }
 
     override suspend fun addRecognizedText(text: String) {
-        val s = sermon.value ?: return
-        sermons.saveScriptText(sermonId, text, anchorChapter(s), zone)
+        if (sermon.value == null) return
+        sermons.saveScriptText(sermonId, text)
     }
 
     fun onAction(note: NoteEntity, action: NoteAction) {
@@ -262,7 +262,7 @@ class SermonViewModel @Inject constructor(
         val s = sermon.value ?: return ScriptResult.NoTranscript
         val videoID = SermonRules.youTubeID(s) ?: return ScriptResult.NoTranscript
         val text = scriptText(videoID, time) ?: return ScriptResult.NoTranscript
-        sermons.saveScriptText(sermonId, text, anchorChapter(s), zone)
+        sermons.saveScriptText(sermonId, text)
         return ScriptResult.Saved
     }
 
@@ -446,8 +446,8 @@ class VideoViewModel @Inject constructor(
     }
 
     override suspend fun addRecognizedText(text: String) {
-        val v = video.value ?: return
-        videos.saveScriptText(youtubeID, text, anchorChapter(v), zone)
+        if (video.value == null) return
+        videos.saveScriptText(youtubeID, text)
     }
 
     fun onAction(note: NoteEntity, action: NoteAction) {
@@ -465,7 +465,7 @@ class VideoViewModel @Inject constructor(
     suspend fun captureScript(time: Double?): ScriptResult {
         val v = video.value ?: return ScriptResult.NoTranscript
         val text = scriptText(youtubeID, time) ?: return ScriptResult.NoTranscript
-        videos.saveScriptText(youtubeID, text, anchorChapter(v), zone)
+        videos.saveScriptText(youtubeID, text)
         return ScriptResult.Saved
     }
 

@@ -1,6 +1,8 @@
 package com.stoneofhope.stoneofhope
 
 import android.content.Intent
+import android.content.res.Configuration
+import com.stoneofhope.stoneofhope.ui.common.OrientationLock
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        OrientationLock.apply(this)
         IncomingShare.offer(intent)
         OpenAccountRequest.offer(intent)
         // The "subscription ended" notice needs the Android 13+ notification permission; ask once, only when a notice is due.
@@ -106,6 +109,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        OrientationLock.apply(this)
     }
 
     /** A link shared from YouTube while the app is open (single-task activity). */

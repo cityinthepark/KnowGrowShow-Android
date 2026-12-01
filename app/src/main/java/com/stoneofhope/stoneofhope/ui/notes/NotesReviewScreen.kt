@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.ui.notes
 
+import com.stoneofhope.stoneofhope.ui.common.AllowLandscape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -92,6 +93,7 @@ private object ReviewDesign {
  */
 @Composable
 fun NotesReviewScreen(onClose: () -> Unit, viewModel: NotesReviewViewModel = hiltViewModel()) {
+    AllowLandscape()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pages = state.pages
     val pager = rememberPagerState { pages.size }

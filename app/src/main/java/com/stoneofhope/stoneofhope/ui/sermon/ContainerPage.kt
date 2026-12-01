@@ -1,6 +1,8 @@
 package com.stoneofhope.stoneofhope.ui.sermon
 
-import android.app.Activity
+import com.stoneofhope.stoneofhope.ui.notes.NoteActionTarget
+import com.stoneofhope.stoneofhope.data.notes.CompactSummary
+import com.stoneofhope.stoneofhope.ui.notes.Sub
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -12,12 +14,8 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.core.content.FileProvider
 import java.io.File
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.res.Configuration
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,8 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.AlertDialog
@@ -61,7 +57,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -74,9 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -84,9 +77,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.stoneofhope.stoneofhope.R
 import com.stoneofhope.stoneofhope.data.local.AppDatabase
 import com.stoneofhope.stoneofhope.data.local.entity.NoteEntity
@@ -127,8 +117,10 @@ data class ContainerNotesState(
     val cards: List<NoteCardUi> = emptyList(),
     val allTags: List<TagEntity> = emptyList(),
     val loaded: Boolean = false,
+    /** The reflections drawn under the anchors, by note id: each has a note's own actions. */
+    val reflectionTargets: Map<String, NoteActionTarget> = emptyMap(),
 ) {
-    fun actionTarget(noteId: String) = cards.firstOrNull { it.note.id == noteId }?.actionTarget()
+    fun actionTarget(noteId: String) = cards.firstOrNull { it.note.id == noteId }?.actionTarget() ?: reflectionTargets[noteId]
 }
 
 /** Cards for [notes] (the container's active notes); reflections stay under their anchor. */
@@ -144,19 +136,32 @@ internal fun containerNotes(db: AppDatabase, notes: Flow<List<NoteEntity>>, zone
         val tagNames = tags.associate { it.id to it.name }
         val versesById = verses.associateBy { it.id }
         val marks = VerseMarks.byVerseId(markRows)
+        val targets = mutableMapOf<String, NoteActionTarget>()
+        fun commentsOf(noteId: String) = c.filter { it.noteId == noteId }.map { it.threadItem(tagNames) }
         val cards = list.filter { !NoteRelations.isHiddenFromTopLevel(it, list, zone) }
             .sortedBy { it.createdAt }
             .map { note ->
                 val card = NoteCards.card(note, list, c, tagNames, sermonIds.toSet(), versesById, zone, marks, selectedVersions)
-                val reflections = if (card.isAnchor) {
-                    NoteRelations.reflections(note, list, zone).map {
-                        ThreadItem(it.id, it.content, false, it.createdAt, it.starLevel, it.tagIds, it.tagIds.mapNotNull(tagNames::get), isReflection = true)
+                val own = commentsOf(note.id)
+                if (!card.isAnchor) return@map card.copy(inline = NoteThread.inline(emptyList(), own))
+                // Only those this anchor is the parent of: a verse saved on two days shows each reflection once.
+                val reflections = NoteRelations.reflections(note, list, zone)
+                    .filter { NoteRelations.parentAnchor(it, list, zone)?.id == note.id }
+                    .map { r ->
+                        val names = r.tagIds.mapNotNull(tagNames::get)
+                        targets[r.id] = NoteActionTarget(r, r.content, null, names)
+                        ThreadItem(
+                            r.id, r.content, false, r.createdAt, r.starLevel, r.tagIds, names, isReflection = true,
+                            isPinned = r.isPinned == true, replies = NoteThread.inline(emptyList(), commentsOf(r.id)),
+                        )
                     }
-                } else emptyList()
-                val comments = c.filter { it.noteId == note.id }.map { it.threadItem(tagNames) }
-                card.copy(inline = NoteThread.inline(reflections, comments))
+                val ownCount = own.count { !it.isAnsweredMarker }
+                card.copy(
+                    inline = NoteThread.inline(reflections, own),
+                    thread = if (ownCount == 0) CompactSummary.Notes(reflections.size) else CompactSummary.Comments(ownCount + reflections.size),
+                )
             }
-        ContainerNotesState(cards, tags, loaded = true)
+        ContainerNotesState(cards, tags, loaded = true, reflectionTargets = targets)
     }
 }
 
@@ -212,8 +217,6 @@ fun ContainerPage(
     val c = AppTheme.colors
     val context = LocalContext.current
     val player = videoID?.let { rememberYouTubePlayerState(it, autoplay) }
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val fullScreen = player != null && landscape
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
     var durationOpen by rememberSaveable { mutableStateOf(false) }
     val noteActions = rememberNoteActionsState()
@@ -252,18 +255,8 @@ fun ContainerPage(
         if (lastCount >= 0 && notes.cards.size > lastCount) listState.animateScrollToItem(notes.cards.size)
         if (notes.loaded) lastCount = notes.cards.size
     }
-    FullScreenSystemBars(fullScreen)
-    if (fullScreen) BackHandler { context.findActivity()?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
 
-    Box(Modifier.fillMaxSize().background(if (fullScreen) Color.Black else c.pageBackground)) {
-        if (player != null && landscape) {
-            YouTubePlayerView(player, thumbnailUrl, Modifier.fillMaxSize())
-            IconButton(
-                onClick = { context.findActivity()?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED },
-                modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding(),
-            ) { Icon(Icons.Outlined.FullscreenExit, stringResource(R.string.exit_full_screen), tint = Color.White) }
-            return@Box
-        }
+    Box(Modifier.fillMaxSize().background(c.pageBackground)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             TopAppBar(
                 title = {
@@ -289,7 +282,6 @@ fun ContainerPage(
                         val result = onScript(player.currentTime())
                         scope.launch { snackbar.showSnackbar(if (result == ScriptResult.Saved) scriptSaved else scriptNone) }
                     },
-                    onFullScreen = { context.findActivity()?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE },
                 )
             }
             infoBar()
@@ -303,7 +295,11 @@ fun ContainerPage(
                 items(notes.cards, key = { it.note.id }) { card ->
                     VerseBackfillEffect(card, isOnline, onBackfillVerse)
                     if (card.isAnchor) {
-                        VerseAnchorCard(card, sectionDay, onOpen = null, onMenu = { noteActions.open(card.note.id) })
+                        VerseAnchorCard(
+                            card, sectionDay, onOpen = null, onMenu = { noteActions.open(card.note.id) },
+                            onReflectionMenu = noteActions::open,
+                            onReflectionEdit = { noteActions.openSub(it, Sub.Edit) },
+                        )
                     } else {
                         NoteListCard(
                             card = card, sectionDay = sectionDay, maxLines = Int.MAX_VALUE, verseExpanded = false, verseBlocks = emptyList(),
@@ -360,13 +356,11 @@ fun ContainerPage(
     }
     if (durationOpen) ScriptDurationDialog(scriptSeconds, onScriptSeconds) { durationOpen = false }
     NoteActionsHost(state = noteActions, target = noteActions.noteId?.let(notes::actionTarget), allTags = notes.allTags, onAction = onAction)
-    // Leaving the page puts the orientation back.
-    DisposableEffect(Unit) { onDispose { context.findActivity()?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED } }
 }
 
-/** Under the video: Script, open in YouTube, full screen (iOS draws these over the video). */
+/** Under the video: Script and open in YouTube (iOS draws these over the video). */
 @Composable
-private fun VideoToolsRow(videoID: String, onScript: suspend () -> Unit, onFullScreen: () -> Unit) {
+private fun VideoToolsRow(videoID: String, onScript: suspend () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -385,9 +379,6 @@ private fun VideoToolsRow(videoID: String, onScript: suspend () -> Unit, onFullS
         Spacer(Modifier.weight(1f))
         IconButton(onClick = { openUrl(context, YouTubeLinkParser.watchUrl(videoID)) }) {
             Icon(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.open_in_youtube))
-        }
-        IconButton(onClick = onFullScreen, modifier = Modifier.testTag("fullScreen")) {
-            Icon(Icons.Outlined.Fullscreen, stringResource(R.string.full_screen))
         }
     }
 }
@@ -413,29 +404,6 @@ private fun ScriptDurationDialog(seconds: Int, onChange: (Int) -> Unit, onDismis
         },
         confirmButton = { TextButton(onClick = { onChange(value.roundToInt()); onDismiss() }) { Text(stringResource(R.string.bible_ref_done)) } },
     )
-}
-
-/** Hides the status and navigation bars while the video fills the screen. */
-@Composable
-private fun FullScreenSystemBars(fullScreen: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(fullScreen) {
-        val window = view.context.findActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        if (fullScreen) {
-            controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller?.hide(WindowInsetsCompat.Type.systemBars())
-        } else {
-            controller?.show(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
-    }
-}
-
-internal fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
 
 /** PDFs and non-YouTube links go to the browser, as on iOS. */

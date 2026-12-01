@@ -165,8 +165,7 @@ class VideoRepository @Inject constructor(
         notes.saveNoteFromContent(content, null, anchorChapter = anchorChapter, zone = zone, youtubeID = youtubeID, anchorPlainNote = chapterNote)
 
     /** iOS `addOCRNoteIfNeeded(_:youtubeVideo:)`. */
-    suspend fun saveScriptText(youtubeID: String, text: String, seed: BookChapter?, zone: ZoneId = ZoneId.systemDefault()) {
-        if (SwiftText.trim(text).isEmpty()) return
-        notes.saveNoteFromContent(text, null, anchorChapter = seed, zone = zone, youtubeID = youtubeID, anchorPlainNote = false)
+    suspend fun saveScriptText(youtubeID: String, text: String) {
+        notes.saveCapturedTextNote(text, youtubeID = youtubeID)
     }
 }
