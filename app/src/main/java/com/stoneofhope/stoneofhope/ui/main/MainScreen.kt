@@ -53,7 +53,7 @@ enum class MainTab(@param:StringRes val title: Int, val icon: ImageVector) {
 fun MainScreen(
     onOpenPlaceholder: (title: String) -> Unit,
     onOpenFlashCards: () -> Unit,
-    onOpenProfile: () -> Unit,
+    onOpenAccount: () -> Unit,
     onOpenReadingLog: (bookOrd: Int) -> Unit,
     onOpenChapter: (bookOrd: Int, chapter: Int, tab: ChapterTab) -> Unit,
     onOpenNotes: (NoteFilter, LocalDate) -> Unit,
@@ -65,6 +65,9 @@ fun MainScreen(
     onOpenChurch: (churchKey: String) -> Unit,
     onOpenSyncConflicts: () -> Unit,
     onOpenFeatureGuide: () -> Unit,
+    onOpenVersions: () -> Unit,
+    onOpenTags: () -> Unit,
+    onOpenAppSettings: () -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf(MainTab.Today) }
 
@@ -101,7 +104,7 @@ fun MainScreen(
                     onOpenNotes = onOpenNotes,
                     onOpenReview = onOpenReview,
                     onOpenFlashCards = onOpenFlashCards,
-                    onOpenProfile = onOpenProfile,
+                    onOpenAccount = onOpenAccount,
                     nav = sermonNav,
                     onOpenDestination = onOpenDestination,
                 )
@@ -113,7 +116,7 @@ fun MainScreen(
                     onOpenNotes = onOpenNotes,
                     onOpenReview = onOpenReview,
                 )
-                MainTab.Settings -> SettingsTab(onOpenChurch, onOpenSyncConflicts, onOpenFeatureGuide)
+                MainTab.Settings -> SettingsTab(onOpenChurch, onOpenSyncConflicts, onOpenFeatureGuide, onOpenVersions, onOpenTags, onOpenAppSettings)
             }
         }
     }

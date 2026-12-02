@@ -2,6 +2,24 @@ package com.stoneofhope.stoneofhope.ui.main
 
 import android.content.Intent
 import androidx.core.net.toUri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.outlined.Sell
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sync
+import com.stoneofhope.stoneofhope.ui.settings.SettingsChevron
+import com.stoneofhope.stoneofhope.ui.settings.SettingsDivider
+import com.stoneofhope.stoneofhope.ui.settings.SettingsGroup
+import com.stoneofhope.stoneofhope.ui.settings.SettingsRow
+import com.stoneofhope.stoneofhope.ui.theme.AppTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -86,165 +104,90 @@ fun PlaceholderTab(tab: MainTab) {
     }
 }
 
-/** iOS `SettingsView`: Online Resources, App Settings, Legal (the account row lives in Profile), Sync (conflicts). */
+/** iOS `SettingsView`: names only; every row opens its own page. Sync conflicts shows only when there are some. */
 @Composable
 fun SettingsTab(
     onOpenChurch: (churchKey: String) -> Unit,
     onOpenSyncConflicts: () -> Unit,
     onOpenFeatureGuide: () -> Unit,
+    onOpenVersions: () -> Unit,
+    onOpenTags: () -> Unit,
+    onOpenAppSettings: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     online: OnlineResourcesViewModel = hiltViewModel(),
 ) {
+    val colors = AppTheme.colors
     val churches by online.churches.collectAsStateWithLifecycle()
-    val primaryKey by online.primaryKey.collectAsStateWithLifecycle()
-    val theme by viewModel.theme.collectAsStateWithLifecycle()
-    val fontSize by viewModel.fontSize.collectAsStateWithLifecycle()
-    val showOnLaunch by viewModel.showOnLaunch.collectAsStateWithLifecycle()
-    val seconds by viewModel.scriptSeconds.collectAsStateWithLifecycle()
     val pendingConflicts by viewModel.pendingConflicts.collectAsStateWithLifecycle()
     val context = LocalContext.current
     fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(colors.pageBackground).verticalScroll(rememberScrollState())) {
         TabHeader(stringResource(R.string.tab_settings))
-        // iOS shows one hard-coded Riverside row; here every enabled church in the catalog.
-        if (churches.isNotEmpty()) {
-            SectionTitle(stringResource(R.string.online_resources))
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            if (pendingConflicts > 0) {
+                SettingsGroup {
+                    SettingsRow(
+                        Icons.Outlined.Sync, colors.salmon100, stringResource(R.string.sync_conflicts),
+                        modifier = Modifier.testTag("syncConflictsRow"), onClick = onOpenSyncConflicts,
+                        trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("conflictBadge")) {
+                                    Text(
+                                        "$pendingConflicts",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onError,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                SettingsChevron()
+                            }
+                        },
+                    )
+                }
+            }
+            SettingsGroup {
+                SettingsRow(
+                    Icons.AutoMirrored.Outlined.MenuBook, colors.blue100, stringResource(R.string.profile_bible_version),
+                    modifier = Modifier.testTag("settingsVersions"), onClick = onOpenVersions,
+                )
+            }
+            // iOS shows one hard-coded Riverside row; here every enabled church in the catalog, one group each.
             churches.forEach { church ->
-                ListItem(
-                    headlineContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(church.name, modifier = Modifier.weight(1f, fill = false))
-                            if (church.churchKey == primaryKey) PrimaryBadge()
-                        }
-                    },
-                    supportingContent = church.subtitle?.let { { Text(it) } },
-                    trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
-                    modifier = Modifier.testTag("church_${church.churchKey}").clickable { onOpenChurch(church.churchKey) },
-                )
-            }
-        }
-        SectionTitle(stringResource(R.string.settings_app))
-        ChoiceRow(
-            stringResource(R.string.settings_theme), "settingsTheme",
-            options = ThemePreference.entries.map { it to stringResource(it.title()) }, selected = theme, onSelect = viewModel::setTheme,
-        )
-        ChoiceRow(
-            stringResource(R.string.settings_font_size), "settingsFontSize",
-            options = FontSizePreference.entries.map { it to stringResource(it.title()) }, selected = fontSize, onSelect = viewModel::setFontSize,
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_show_verse)) },
-            trailingContent = { Switch(checked = showOnLaunch, onCheckedChange = viewModel::setShowOnLaunch, modifier = Modifier.testTag("settingsShowVerse")) },
-        )
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_script_duration)) },
-            supportingContent = { Text(stringResource(R.string.settings_script_footer)) },
-            trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { viewModel.setScriptSeconds(seconds - 1) }, enabled = seconds > ScriptCaptureDuration.MIN, modifier = Modifier.testTag("scriptMinus")) { Icon(Icons.Filled.Remove, null) }
-                    Text(pluralStringResource(R.plurals.settings_script_value, seconds, seconds), modifier = Modifier.testTag("scriptValue"))
-                    IconButton(onClick = { viewModel.setScriptSeconds(seconds + 1) }, enabled = seconds < ScriptCaptureDuration.MAX, modifier = Modifier.testTag("scriptPlus")) { Icon(Icons.Filled.Add, null) }
+                SettingsGroup {
+                    SettingsRow(
+                        Icons.Outlined.AccountBalance, colors.red80, church.name,
+                        modifier = Modifier.testTag("church_${church.churchKey}"), onClick = { onOpenChurch(church.churchKey) },
+                    )
                 }
-            },
-        )
-        SectionTitle(stringResource(R.string.sync_section))
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.sync_conflicts)) },
-            trailingContent = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (pendingConflicts > 0) {
-                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("conflictBadge")) {
-                            Text(
-                                "$pendingConflicts",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onError,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
-                }
-            },
-            modifier = Modifier.testTag("syncConflictsRow").clickable(onClick = onOpenSyncConflicts),
-        )
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp))
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.feature_guide)) },
-            trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
-            modifier = Modifier.testTag("featureGuideRow").clickable(onClick = onOpenFeatureGuide),
-        )
-        SectionTitle(stringResource(R.string.settings_legal))
-        LinkRow(stringResource(R.string.settings_privacy), "settingsPrivacy") { open(LegalUrls.PRIVACY) }
-        LinkRow(stringResource(R.string.settings_terms), "settingsTerms") { open(LegalUrls.TERMS) }
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp))
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.settings_version)) },
-            trailingContent = {
-                Text(
-                    "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-        )
-    }
-}
-
-private fun ThemePreference.title() = when (this) {
-    ThemePreference.System -> R.string.theme_system
-    ThemePreference.Light -> R.string.theme_light
-    ThemePreference.Dark -> R.string.theme_dark
-}
-
-private fun FontSizePreference.title() = when (this) {
-    FontSizePreference.Small -> R.string.font_small
-    FontSizePreference.Medium -> R.string.font_medium
-    FontSizePreference.Large -> R.string.font_large
-    FontSizePreference.ExtraLarge -> R.string.font_extra_large
-}
-
-@Composable
-private fun PrimaryBadge() {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.padding(start = 8.dp).testTag("primaryBadge"),
-    ) {
-        Text(
-            stringResource(R.string.online_primary),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        )
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp))
-}
-
-@Composable
-private fun LinkRow(title: String, tag: String, onClick: () -> Unit) {
-    ListItem(headlineContent = { Text(title) }, modifier = Modifier.testTag(tag).clickable(onClick = onClick))
-}
-
-/** A row that shows the current choice and opens a menu of the others (iOS `Picker`). */
-@Composable
-private fun <T> ChoiceRow(title: String, tag: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        ListItem(
-            headlineContent = { Text(title) },
-            trailingContent = { Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant) },
-            modifier = Modifier.testTag(tag).clickable { open = true },
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { (value, label) ->
-                DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onSelect(value) }, modifier = Modifier.testTag("${tag}_$label"))
             }
+            SettingsGroup {
+                SettingsRow(Icons.Outlined.Sell, colors.yellow100, stringResource(R.string.tags_my), modifier = Modifier.testTag("settingsTags"), onClick = onOpenTags)
+            }
+            SettingsGroup {
+                SettingsRow(Icons.Outlined.Settings, colors.purple100, stringResource(R.string.settings_app), modifier = Modifier.testTag("settingsApp"), onClick = onOpenAppSettings)
+                SettingsDivider()
+                SettingsRow(Icons.Outlined.PlayCircle, colors.blue100, stringResource(R.string.feature_guide), modifier = Modifier.testTag("featureGuideRow"), onClick = onOpenFeatureGuide)
+            }
+            SettingsGroup {
+                SettingsRow(Icons.Outlined.PrivacyTip, colors.neutral90, stringResource(R.string.settings_privacy), modifier = Modifier.testTag("settingsPrivacy"), onClick = { open(LegalUrls.PRIVACY) }, trailing = { LinkIcon() })
+                SettingsDivider()
+                SettingsRow(Icons.Outlined.Description, colors.neutral90, stringResource(R.string.settings_terms), modifier = Modifier.testTag("settingsTerms"), onClick = { open(LegalUrls.TERMS) }, trailing = { LinkIcon() })
+            }
+            Text(
+                "${stringResource(R.string.settings_version)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.neutral50,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
         }
     }
+}
+
+@Composable
+private fun LinkIcon() {
+    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, tint = AppTheme.colors.neutral50, modifier = Modifier.size(18.dp))
 }
 
 /** iOS `LegalURLs` (the non-China build). */

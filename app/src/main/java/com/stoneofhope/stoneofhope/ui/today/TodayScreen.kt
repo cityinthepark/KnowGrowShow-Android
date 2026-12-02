@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,7 +79,7 @@ fun TodayScreen(
     onOpenNotes: (NoteFilter, LocalDate) -> Unit,
     onOpenReview: (LocalDate) -> Unit,
     onOpenFlashCards: () -> Unit,
-    onOpenProfile: () -> Unit,
+    onOpenAccount: () -> Unit,
     nav: SermonNavigation,
     onOpenDestination: (SermonDestination) -> Unit,
     viewModel: TodayViewModel = hiltViewModel(),
@@ -87,6 +90,7 @@ fun TodayScreen(
     val activity by viewModel.activity.collectAsStateWithLifecycle()
     val flashCount by viewModel.activeFlashCards.collectAsStateWithLifecycle()
     val tagNames by viewModel.tagNames.collectAsStateWithLifecycle()
+    val webAccess by viewModel.webAccess.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf<TodaySheet?>(null) }
 
     LifecycleResumeEffect(Unit) {
@@ -98,7 +102,7 @@ fun TodayScreen(
         modifier = Modifier.fillMaxSize().testTag("todayList"),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item { GreetingHeader(day, onProfile = onOpenProfile) }
+        item { GreetingHeader(day, webAccess = webAccess, onAccount = onOpenAccount) }
         item {
             ReadingCarousel(
                 books = carousel,
@@ -154,9 +158,9 @@ fun TodayScreen(
     }
 }
 
-/** iOS `TodayGreetingHeader`: greeting by local hour, long date, avatar → profile. */
+/** iOS `TodayGreetingHeader`: greeting by local hour, long date, avatar → account (a small globe at its top right with web access). */
 @Composable
-private fun GreetingHeader(day: LocalDate, onProfile: () -> Unit) {
+private fun GreetingHeader(day: LocalDate, webAccess: Boolean, onAccount: () -> Unit) {
     val hour = LocalTime.now().hour
     val greeting = stringResource(
         when (hour) {
@@ -176,17 +180,33 @@ private fun GreetingHeader(day: LocalDate, onProfile: () -> Unit) {
             Text(greeting, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        val profile = stringResource(R.string.today_profile)
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(colors.avatarBackground)
-                .clickable(onClick = onProfile)
-                .semantics { contentDescription = profile },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Outlined.Person, contentDescription = null, tint = colors.avatarIcon)
+        val account = stringResource(R.string.settings_account_sync)
+        Box(modifier = Modifier.semantics { contentDescription = account }) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(colors.avatarBackground)
+                    .clickable(onClick = onAccount),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.Person, contentDescription = null, tint = colors.avatarIcon)
+            }
+            if (webAccess) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 7.dp, y = (-7).dp)
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(colors.surface0)
+                        .border(1.5.dp, colors.avatarBackground, CircleShape)
+                        .testTag("webAccessBadge"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Outlined.Language, contentDescription = null, tint = colors.avatarIcon, modifier = Modifier.size(16.dp))
+                }
+            }
         }
     }
 }

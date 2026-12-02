@@ -70,7 +70,7 @@ import com.stoneofhope.stoneofhope.ui.flashcard.FlashCardListScreen
 import com.stoneofhope.stoneofhope.ui.flashcard.FlashCardsViewModel
 import com.stoneofhope.stoneofhope.ui.flashcard.LaunchDeckViewModel
 import com.stoneofhope.stoneofhope.ui.main.MainScreen
-import com.stoneofhope.stoneofhope.ui.profile.ProfileScreen
+import com.stoneofhope.stoneofhope.ui.settings.AppSettingsScreen
 import com.stoneofhope.stoneofhope.ui.settings.BibleVersionCopyrightScreen
 import com.stoneofhope.stoneofhope.ui.settings.BibleVersionsScreen
 import com.stoneofhope.stoneofhope.ui.settings.OnlineResourceScreen
@@ -99,7 +99,7 @@ private object Routes {
     const val FeatureGuideDetail = "featureGuide/{id}"
     const val ComingSoon = "comingSoon/{title}"
     const val FlashCards = "flashCards"
-    const val Profile = "profile"
+    const val AppSettings = "appSettings"
     const val MyTags = "myTags"
     const val BibleVersions = "bibleVersions"
     const val VersionCopyright = "bibleVersion/{abbr}"
@@ -238,7 +238,7 @@ fun KnowGrowShowApp(
                     MainScreen(
                         onOpenPlaceholder = { title -> navController.navigate(Routes.comingSoon(title)) },
                         onOpenFlashCards = { navController.navigate(Routes.FlashCards) },
-                        onOpenProfile = { navController.navigate(Routes.Profile) },
+                        onOpenAccount = { navController.navigate(Routes.Account) },
                         onOpenReadingLog = { bookOrd -> navController.navigate(Routes.readingLog(bookOrd)) },
                         onOpenChapter = { bookOrd, chapter, tab -> navController.navigate(Routes.chapter(bookOrd, chapter, tab)) },
                         onOpenNotes = { filter, day -> navController.navigate(Routes.noteList(filter, day)) },
@@ -250,6 +250,9 @@ fun KnowGrowShowApp(
                         onOpenChurch = { key -> navController.navigate(Routes.onlineResource(key)) },
                         onOpenSyncConflicts = { navController.navigate(Routes.SyncConflicts) },
                         onOpenFeatureGuide = { navController.navigate(Routes.FeatureGuide) },
+                        onOpenVersions = { navController.navigate(Routes.BibleVersions) },
+                        onOpenTags = { navController.navigate(Routes.MyTags) },
+                        onOpenAppSettings = { navController.navigate(Routes.AppSettings) },
                     )
                 }
                 composable(
@@ -388,13 +391,8 @@ fun KnowGrowShowApp(
                         onBack = { navController.popBackStack() },
                     )
                 }
-                composable(Routes.Profile) {
-                    ProfileScreen(
-                        onBack = { navController.popBackStack() },
-                        onOpenTags = { navController.navigate(Routes.MyTags) },
-                        onOpenVersions = { navController.navigate(Routes.BibleVersions) },
-                        onOpenAccount = { navController.navigate(Routes.Account) },
-                    )
+                composable(Routes.AppSettings) {
+                    AppSettingsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.BibleVersions) {
                     BibleVersionsScreen(onBack = { navController.popBackStack() }, onOpenCopyright = { abbr -> navController.navigate("bibleVersion/$abbr") })

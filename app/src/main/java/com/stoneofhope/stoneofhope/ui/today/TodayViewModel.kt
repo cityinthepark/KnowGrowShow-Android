@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionService
+import com.stoneofhope.stoneofhope.data.subscription.SubscriptionState
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -38,7 +41,14 @@ class TodayViewModel @Inject constructor(
     private val clock: Clock,
     flashCards: FlashCardDao,
     bibleVersions: BibleVersionPreferences,
+    subscriptionService: SubscriptionService,
 ) : ViewModel() {
+
+    /** An active subscription = web access: the avatar shows a globe. */
+    val webAccess: StateFlow<Boolean> = subscriptionService.entitlement
+        .map { it.subscription?.status == SubscriptionState.Status.Active }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
 
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private val _day = MutableStateFlow(currentDay())
