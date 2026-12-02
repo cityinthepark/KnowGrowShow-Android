@@ -2,7 +2,6 @@ package com.stoneofhope.stoneofhope.ui.help
 
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -34,17 +33,19 @@ class DemoVideoTest {
     }
 
     @Test
-    fun everyEntryButScriptHasItsOwnClipInEveryLanguage() {
-        for (video in DemoVideo.entries - DemoVideo.Script) {
-            for (suffix in suffixes) {
-                assertEquals("demo_${video.id}$suffix.mp4", DemoVideo.fileName(video, false, suffix, files))
-                assertNotNull(DemoVideo.fileName(video, true, suffix, files))
-            }
-        }
+    fun theWelcomeClipsAreBundledInEveryLanguage() {
         for (video in DemoVideo.welcome) {
             for (suffix in suffixes) {
+                assertEquals("demo_${video.id}$suffix.mp4", DemoVideo.fileName(video, false, suffix, files))
                 assertEquals("demo_${video.id}_full$suffix.mp4", DemoVideo.fileName(video, true, suffix, files))
             }
+        }
+    }
+
+    @Test
+    fun everyOtherClipComesFromTheWeb() {
+        for (video in DemoVideo.entries - DemoVideo.welcome.toSet()) {
+            assertNull(DemoVideo.fileName(video, false, "", files))
         }
     }
 }
