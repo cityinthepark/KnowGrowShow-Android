@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,14 +59,23 @@ fun DemoIconView(video: DemoVideo, size: Dp = 20.dp, modifier: Modifier = Modifi
     }
 }
 
-/** The clip's file for the UI language, or null when the entry has none. */
+/** A clip to play: its file name and where to read it ("asset:///..." in the app, or a web address). */
+data class DemoClip(val file: String, val uri: String)
+
+/**
+ * The clip for the UI language: the one in the app first (Welcome page, offline), else the one on the web
+ * ([DemoCatalog]), else null (the entry shows its icon).
+ */
 @Composable
-fun demoVideoFile(video: DemoVideo, full: Boolean): String? {
+fun demoVideoClip(video: DemoVideo, full: Boolean): DemoClip? {
     val assets = LocalContext.current.assets
     val suffix = stringResource(R.string.demo_video_suffix)
-    return remember(video, full, suffix) {
+    val bundled = remember(video, full, suffix) {
         DemoVideo.fileName(video, full, suffix, assets.list(DemoVideo.DIRECTORY).orEmpty().toSet())
     }
+    if (bundled != null) return DemoClip(bundled, "asset:///${DemoVideo.DIRECTORY}/$bundled")
+    val remote by produceState<String?>(null, video, full, suffix) { value = DemoCatalog.url(video, full, suffix) }
+    return remote?.let { DemoClip(it.substringAfterLast('/'), it) }
 }
 
 /**
@@ -80,16 +90,17 @@ fun DemoVideoView(
     isActive: Boolean = true,
     corner: Dp = 16.dp,
     onFinish: (() -> Unit)? = null,
+    uri: String = "asset:///${DemoVideo.DIRECTORY}/$file",
 ) {
     val context = LocalContext.current
     var finished by remember(file) { mutableStateOf(false) }
     // Both clip shapes are known up front, so the layout does not jump when the first frame arrives.
     var ratio by remember(file) { mutableFloatStateOf(if ("_full" in file) 780f / 1732f else 390f / 520f) }
-    val player = remember(file) {
+    val player = remember(uri) {
         ExoPlayer.Builder(context).build().apply {
             volume = 0f
             repeatMode = if (onFinish == null) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-            setMediaItem(MediaItem.fromUri("asset:///${DemoVideo.DIRECTORY}/$file"))
+            setMediaItem(MediaItem.fromUri(uri))
             prepare()
         }
     }

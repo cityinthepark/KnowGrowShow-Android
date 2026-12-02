@@ -53,7 +53,7 @@ import com.stoneofhope.stoneofhope.R
 import com.stoneofhope.stoneofhope.ui.help.DemoIconView
 import com.stoneofhope.stoneofhope.ui.help.DemoVideo
 import com.stoneofhope.stoneofhope.ui.help.DemoVideoView
-import com.stoneofhope.stoneofhope.ui.help.demoVideoFile
+import com.stoneofhope.stoneofhope.ui.help.demoVideoClip
 import com.stoneofhope.stoneofhope.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
@@ -115,14 +115,15 @@ fun WelcomeScreen(
 private fun DemoPage(video: DemoVideo, isActive: Boolean) {
     Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
         Card(Modifier.padding(16.dp), spacing = 18) {
-            val file = demoVideoFile(video, full = false)
+            val clip = demoVideoClip(video, full = false)
             // The caption is measured first; the clip takes what is left.
             Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
-                if (file != null) {
+                if (clip != null) {
                     DemoVideoView(
-                        file,
+                        clip.file,
                         Modifier.border(1.dp, AppTheme.colors.neutral50.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
                         isActive = isActive,
+                        uri = clip.uri,
                     )
                 } else {
                     DemoIconView(video, size = 56.dp)

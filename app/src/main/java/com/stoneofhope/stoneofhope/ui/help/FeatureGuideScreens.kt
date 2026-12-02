@@ -71,8 +71,8 @@ fun FeatureGuideDetailScreen(video: DemoVideo, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
         )
         Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-            val file = demoVideoFile(video, full = true)
-            if (file != null) DemoVideoView(file, onFinish = onBack) else DemoIconView(video, size = 56.dp)
+            val clip = demoVideoClip(video, full = true)
+            if (clip != null) DemoVideoView(clip.file, onFinish = onBack, uri = clip.uri) else DemoIconView(video, size = 56.dp)
         }
     }
 }

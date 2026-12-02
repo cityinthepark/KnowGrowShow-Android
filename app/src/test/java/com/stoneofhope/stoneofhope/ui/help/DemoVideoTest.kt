@@ -19,6 +19,14 @@ class DemoVideoTest {
     }
 
     @Test
+    fun theWebManifestListsOnlyPlainClipFiles() {
+        val json = """{"files": ["demo_quickAdd.mp4", "demo_quickAdd_zh-Hans.mp4", "../evil.mp4", "notes.txt", "a/b.mp4"]}"""
+        assertEquals(setOf("demo_quickAdd.mp4", "demo_quickAdd_zh-Hans.mp4"), DemoCatalog.parse(json))
+        assertNull(DemoCatalog.parse("not json"))
+        assertNull(DemoCatalog.parse("""{"clips": []}"""))
+    }
+
+    @Test
     fun theFullClipIsPreferredOnlyWhenAskedFor() {
         val some = setOf("demo_photoOCR.mp4", "demo_photoOCR_full.mp4", "demo_photoOCR_zh-Hant.mp4")
         assertEquals("demo_photoOCR_full.mp4", DemoVideo.fileName(DemoVideo.PhotoOCR, true, "_zh-Hant", some))

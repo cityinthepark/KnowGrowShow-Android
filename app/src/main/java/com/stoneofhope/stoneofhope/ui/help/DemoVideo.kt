@@ -14,6 +14,14 @@ import com.stoneofhope.stoneofhope.R
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.notes.NoteBadges
 import com.stoneofhope.stoneofhope.ui.theme.AppColors
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** The icon the app itself uses for a feature. */
 sealed interface DemoIcon {
@@ -99,5 +107,53 @@ enum class DemoVideo(
             val names = if (full) listOf("${short}_full", short) else listOf(short)
             return names.flatMap { listOf("$it$suffix.mp4", "$it.mp4") }.firstOrNull { it in files }
         }
+    }
+}
+
+/**
+ * Clips that are not in the app are streamed from [BASE_URL] (iOS `DemoCatalog`). `manifest.json` there lists the
+ * files that exist: `{"files": ["demo_quickAdd.mp4", "demo_quickAdd_zh-Hans.mp4", ...]}`. Without a network the entry
+ * shows its icon.
+ */
+object DemoCatalog {
+    const val BASE_URL = "https://stoneofhope.app/demo/"
+
+    @Volatile
+    private var cache: Set<String>? = null
+
+    /** File names from a manifest, or null when it is not one. */
+    fun parse(json: String): Set<String>? = try {
+        Json.parseToJsonElement(json).jsonObject["files"]?.jsonArray
+            ?.map { it.jsonPrimitive.content }
+            ?.filter { it.endsWith(".mp4") && '/' !in it }
+            ?.toSet()
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The web address of the clip for [video], or null when the manifest is unreachable or has no such clip. */
+    suspend fun url(video: DemoVideo, full: Boolean, suffix: String): String? {
+        val files = manifest() ?: return null
+        return DemoVideo.fileName(video, full, suffix, files)?.let { BASE_URL + it }
+    }
+
+    /** Fetched once per launch; a failure is not remembered, so the next entry tries again. */
+    private suspend fun manifest(): Set<String>? {
+        cache?.let { return it }
+        return withContext(Dispatchers.IO) {
+            try {
+                val connection = (URL(BASE_URL + "manifest.json").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8_000
+                    readTimeout = 8_000
+                }
+                try {
+                    if (connection.responseCode != 200) null else parse(connection.inputStream.bufferedReader().readText())
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }?.also { cache = it }
     }
 }
