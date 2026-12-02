@@ -25,7 +25,7 @@
     <string name="today_good_afternoon">午安</string>
     <string name="today_good_evening">晚安</string>
     <string name="today_profile">個人資料</string>
-    <string name="reading_by_books">按書卷閱讀</string>
+    <string name="reading_by_books">記錄閱讀</string>
     <string name="reading_by_last_read">按最近閱讀</string>
     <string name="reading_by_book_order">依書卷順序</string>
     <string name="reading_start_prompt">你想今天開始一個讀經計劃嗎？或者只標記你讀過的一章。</string>

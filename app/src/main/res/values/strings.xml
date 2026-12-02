@@ -28,7 +28,7 @@
     <string name="today_good_afternoon">Good afternoon</string>
     <string name="today_good_evening">Good evening</string>
     <string name="today_profile">Profile</string>
-    <string name="reading_by_books">Reading by Books</string>
+    <string name="reading_by_books">Log your reading</string>
     <string name="reading_by_last_read">By Last Read</string>
     <string name="reading_by_book_order">By Book Order</string>
     <string name="reading_start_prompt">Do you want to start a reading plan today? Or just mark a chapter that you read.</string>
