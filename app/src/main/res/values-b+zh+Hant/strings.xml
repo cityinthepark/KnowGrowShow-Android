@@ -596,6 +596,8 @@
     <string name="subscribe_first_month_free">首月免費</string>
     <string name="subscribe_price_after_trial">之後 %1$s / 月，可隨時取消</string>
     <string name="subscribe_price">%1$s / 月，可隨時取消</string>
+    <string name="subscribe_disclosure_trial">免費試用結束後，訂閱將每月以 %1$s 自動續訂，直到你取消為止。費用從你的 Google Play 帳號扣除。若不想被扣款，請至少在試用結束前 24 小時，到 Google Play >「付款和訂閱」>「訂閱」中取消。</string>
+    <string name="subscribe_disclosure">訂閱將每月以 %1$s 自動續訂，直到你取消為止。費用從你的 Google Play 帳號扣除。可隨時到 Google Play >「付款和訂閱」>「訂閱」中取消。</string>
     <string name="choose_account_title">選一個登入帳號</string>
     <string name="choose_account_subtitle_first_month">下一步確認訂閱，首月免費。</string>
     <string name="choose_account_subtitle_trial_days">下一步確認訂閱，%1$d 天免費試用。</string>
@@ -653,7 +655,7 @@
     <string name="demo_pinned_desc">置頂筆記，讓它一直留在今天頁面。</string>
     <string name="demo_moments_title">時刻</string>
     <string name="demo_moments_desc">回顧你的時刻。</string>
-    <string name="demo_reading_progress_title">按書卷看讀經進度</string>
+    <string name="demo_reading_progress_title">記錄閱讀</string>
     <string name="demo_reading_progress_desc">按書卷查看讀經進度。</string>
     <string name="demo_verse_input_title">3個方法快速加經文</string>
     <string name="demo_verse_input_desc">輸入完整書卷名、縮寫，或從書卷列表選擇。</string>

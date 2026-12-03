@@ -617,6 +617,8 @@
     <string name="subscribe_first_month_free">First month free</string>
     <string name="subscribe_price_after_trial">Then %1$s / month. Cancel anytime.</string>
     <string name="subscribe_price">%1$s / month. Cancel anytime.</string>
+    <string name="subscribe_disclosure_trial">After the free trial, your subscription renews automatically every month at %1$s until you cancel. Payment is charged to your Google Play account. To avoid being charged, cancel at least 24 hours before the trial ends in Google Play > Payments &amp; subscriptions > Subscriptions.</string>
+    <string name="subscribe_disclosure">Your subscription renews automatically every month at %1$s until you cancel. Payment is charged to your Google Play account. Cancel anytime in Google Play > Payments &amp; subscriptions > Subscriptions.</string>
     <string name="choose_account_title">Choose a sign-in account</string>
     <string name="choose_account_subtitle_first_month">Next, confirm the subscription. First month free.</string>
     <string name="choose_account_subtitle_trial_days">Next, confirm the subscription. %1$d days free.</string>
@@ -674,7 +676,7 @@
     <string name="demo_pinned_desc">Pin a note so it stays on Today.</string>
     <string name="demo_moments_title">Moments</string>
     <string name="demo_moments_desc">Look back on your moments.</string>
-    <string name="demo_reading_progress_title">Reading by books</string>
+    <string name="demo_reading_progress_title">Log your reading</string>
     <string name="demo_reading_progress_desc">See your reading progress by book.</string>
     <string name="demo_verse_input_title">3 ways to add verses fast</string>
     <string name="demo_verse_input_desc">Type the full book name, an abbreviation, or pick from the book list.</string>

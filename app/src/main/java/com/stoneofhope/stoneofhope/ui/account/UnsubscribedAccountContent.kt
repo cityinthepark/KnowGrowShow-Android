@@ -87,9 +87,10 @@ internal fun UnsubscribedCards(
                     if (trialDays != null) {
                         Text(
                             if (isOneMonthTrial(trialDays)) stringResource(R.string.subscribe_first_month_free) else stringResource(R.string.subscribe_trial_days, trialDays),
-                            fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.accent,
+                            fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colors.accent,
                         )
-                        Text(stringResource(R.string.subscribe_price_after_trial, price), fontSize = 14.sp, color = colors.text)
+                        // What is billed is the most prominent price line.
+                        Text(stringResource(R.string.subscribe_price_after_trial, price), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.text)
                     } else {
                         Text(stringResource(R.string.subscribe_price, price), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = colors.accent)
                     }
@@ -97,6 +98,13 @@ internal fun UnsubscribedCards(
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubscribeButton(stringResource(if (isRenewal) R.string.subscribe_renew else R.string.subscribe_action), canSubscribe, onSubscribe, "accountSubscribe")
+                if (price != null) {
+                    Text(
+                        stringResource(if (trialDays != null) R.string.subscribe_disclosure_trial else R.string.subscribe_disclosure, price),
+                        style = MaterialTheme.typography.bodySmall, color = colors.secondary,
+                        modifier = Modifier.fillMaxWidth().testTag("subscribeDisclosure"),
+                    )
+                }
                 if (accountDisplay != null) {
                     Text(
                         stringResource(R.string.subscribed_email, accountDisplay), fontSize = 16.sp, fontWeight = FontWeight.Bold,
