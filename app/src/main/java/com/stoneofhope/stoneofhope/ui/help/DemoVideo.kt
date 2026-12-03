@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.ui.help
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -91,6 +92,36 @@ enum class DemoVideo(
         "verseInput", R.string.demo_verse_input_title, R.string.demo_verse_input_desc,
         DemoIcon.Emoji(NoteBadges.BIBLE_ICON),
     );
+
+    /** Feature Guide name; the Welcome-page title when there is no guide-specific one (iOS `guideTitle`). */
+    val guideTitle: Int
+        get() = when (this) {
+            SermonVerse -> R.string.guide_sermon_verse_title
+            PhotoOCR -> R.string.guide_photo_ocr_title
+            Script -> R.string.guide_script_title
+            YoutubeSermon -> R.string.guide_youtube_sermon_title
+            QuickAdd -> R.string.guide_quick_add_title
+            else -> title
+        }
+
+    /** The card picture (a piece of the real screen; zh variants come from the drawable-b+zh+* folders), if any. */
+    @get:DrawableRes
+    val cardImage: Int?
+        get() = when (this) {
+            SermonVerse -> R.drawable.guide_card_sermonverse
+            PhotoOCR -> R.drawable.guide_card_photoocr
+            ChapterSermons -> R.drawable.guide_card_chaptersermons
+            Script -> R.drawable.guide_card_script
+            YoutubeSermon -> R.drawable.guide_card_youtubesermon
+            ChurchImport -> R.drawable.guide_card_churchimport
+            QuickAdd -> R.drawable.guide_card_quickadd
+            Flashcard -> null
+            AnsweredPrayer -> R.drawable.guide_card_answeredprayer
+            Pinned -> R.drawable.guide_card_pinned
+            Moments -> R.drawable.guide_card_moments
+            ReadingProgress -> R.drawable.guide_card_readingprogress
+            VerseInput -> R.drawable.guide_card_verseinput
+        }
 
     companion object {
         const val DIRECTORY = "demo"

@@ -659,4 +659,9 @@
     <string name="demo_reading_progress_desc">按書卷查看讀經進度。</string>
     <string name="demo_verse_input_title">3個方法快速加經文</string>
     <string name="demo_verse_input_desc">輸入完整書卷名、縮寫，或從書卷列表選擇。</string>
+    <string name="guide_sermon_verse_title">講道關聯章節</string>
+    <string name="guide_photo_ocr_title">從照片擷取文字</string>
+    <string name="guide_script_title">從影片擷取筆記</string>
+    <string name="guide_youtube_sermon_title">收藏你的影片</string>
+    <string name="guide_quick_add_title">4 種快速新增</string>
 </resources>

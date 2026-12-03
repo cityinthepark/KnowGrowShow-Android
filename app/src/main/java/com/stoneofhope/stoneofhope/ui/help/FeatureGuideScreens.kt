@@ -1,6 +1,27 @@
 package com.stoneofhope.stoneofhope.ui.help
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.stoneofhope.stoneofhope.ui.theme.AppTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,16 +31,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -34,22 +50,73 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stoneofhope.stoneofhope.R
 
-/** iOS `HelpView`: every feature with its icon. */
+/** iOS `HelpView`: two-column cards, a picture on top and the guide title below. */
 @Composable
 fun FeatureGuideScreen(onBack: () -> Unit, onOpen: (DemoVideo) -> Unit) {
-    Column(Modifier.fillMaxSize().safeDrawingPadding().testTag("featureGuide")) {
+    Column(Modifier.fillMaxSize().background(AppTheme.colors.pageBackground).safeDrawingPadding().testTag("featureGuide")) {
         GuideTopBar(onBack) { Text(stringResource(R.string.feature_guide)) }
-        LazyColumn(Modifier.fillMaxSize().testTag("featureGuideList")) {
-            items(DemoVideo.entries, key = { it.id }) { video ->
-                ListItem(
-                    leadingContent = { DemoIconView(video) },
-                    headlineContent = { Text(stringResource(video.title)) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
-                    modifier = Modifier.clickable { onOpen(video) }.testTag("guide_${video.id}"),
-                )
-                HorizontalDivider(Modifier.padding(horizontal = 20.dp))
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize().testTag("featureGuideList"),
+        ) {
+            items(DemoVideo.entries, key = { it.id }) { video -> GuideCard(video) { onOpen(video) } }
+        }
+    }
+}
+
+@Composable
+private fun GuideCard(video: DemoVideo, onClick: () -> Unit) {
+    val colors = AppTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.clip(shape).background(colors.surface0).border(1.dp, colors.neutral20, shape)
+            .clickable(onClick = onClick).testTag("guide_${video.id}"),
+    ) {
+        GuideCardArt(video, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+        Text(
+            stringResource(video.guideTitle),
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.neutral100,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            minLines = 2,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        )
+    }
+}
+
+/** A tinted tile with a small piece of the real screen and the feature's own icon, ringed like the button the clip taps. */
+@Composable
+private fun GuideCardArt(video: DemoVideo, modifier: Modifier) {
+    val colors = AppTheme.colors
+    val tint = (video.icon as? DemoIcon.Symbol)?.tint?.invoke(colors) ?: colors.blue100
+    Box(modifier.background(tint.copy(alpha = 0.14f)).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        val pictureShape = RoundedCornerShape(10.dp)
+        Box(
+            Modifier.offset(x = (-8).dp, y = (-6).dp).size(112.dp, 75.dp)
+                .shadow(3.dp, pictureShape).clip(pictureShape).background(colors.surface0),
+        ) {
+            val card = video.cardImage
+            if (card != null) {
+                Image(painterResource(card), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    val bar = Modifier.height(6.dp).clip(CircleShape).background(colors.neutral20)
+                    Box(bar.width(44.dp))
+                    Box(bar.fillMaxWidth())
+                    Box(bar.width(70.dp))
+                }
             }
         }
+        DemoIconView(
+            video, size = 30.dp * (if (video.icon is DemoIcon.Symbol) 0.75f else 1f),
+            modifier = Modifier.offset(x = 40.dp, y = 24.dp).shadow(3.dp, CircleShape)
+                .background(colors.surface0, CircleShape).border(2.dp, tint, CircleShape).size(52.dp)
+                .wrapContentSize(),
+        )
     }
 }
 
@@ -60,7 +127,7 @@ fun FeatureGuideDetailScreen(video: DemoVideo, onBack: () -> Unit) {
         GuideTopBar(onBack) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DemoIconView(video, size = 18.dp)
-                Text(stringResource(video.title), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(video.guideTitle), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         Text(
