@@ -470,7 +470,7 @@ internal fun TagPickerSheet(
                     FilterChip(
                         selected = selected,
                         onClick = { if (selected) onRemove(tag.id) else add(tag.name) },
-                        label = { Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(tag.name)) },
+                        label = { PresetTagMenuText(tag.name) },
                         modifier = Modifier.testTag("tag_${tag.name}"),
                     )
                 }
@@ -488,7 +488,7 @@ internal fun TagPickerSheet(
                                 com.stoneofhope.stoneofhope.data.tag.PresetTag.Transform -> R.string.tag_preset_transform
                             },
                         )
-                        androidx.compose.material3.AssistChip(onClick = { add(name) }, label = { Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(name)) }, modifier = Modifier.testTag("preset_${kind.name}"))
+                        androidx.compose.material3.AssistChip(onClick = { add(name) }, label = { PresetTagMenuText(name) }, modifier = Modifier.testTag("preset_${kind.name}"))
                     }
                 }
             }

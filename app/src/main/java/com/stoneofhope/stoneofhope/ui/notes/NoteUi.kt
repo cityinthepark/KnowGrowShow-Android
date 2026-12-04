@@ -185,11 +185,17 @@ fun Pill(color: Color, modifier: Modifier = Modifier, content: @Composable () ->
     }
 }
 
-/** A tag's row in a menu: Trash with the coral trash icon (iOS and web draw it so), the others as [PresetTag.label]. */
+/** A tag's name with its mark: Trash with the coral trash icon (iOS and web draw it so), the others as [PresetTag.label]. */
 @Composable
-fun PresetTagMenuText(name: String) {
+fun PresetTagMenuText(
+    name: String,
+    style: androidx.compose.ui.text.TextStyle = androidx.compose.ui.text.TextStyle.Default,
+    color: Color = Color.Unspecified,
+    iconSize: androidx.compose.ui.unit.Dp = 18.dp,
+    maxLines: Int = Int.MAX_VALUE,
+) {
     if (com.stoneofhope.stoneofhope.data.tag.PresetTag.of(name) != com.stoneofhope.stoneofhope.data.tag.PresetTag.Trash) {
-        Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(name))
+        Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(name), style = style, color = color, maxLines = maxLines)
         return
     }
     // iOS / web `--color-trash`: lighter in dark mode.
@@ -197,10 +203,10 @@ fun PresetTagMenuText(name: String) {
     androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Icon(
             androidx.compose.material.icons.Icons.Outlined.Delete, null, tint = coral,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(iconSize),
         )
-        androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
-        Text(name)
+        androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
+        Text(name, style = style, color = color, maxLines = maxLines)
     }
 }
 
@@ -216,13 +222,9 @@ fun TagPill(name: String, compact: Boolean = false, ownerId: String? = null) {
         null -> Modifier
     }
     Surface(shape = RoundedCornerShape(50), color = AppTheme.colors.pageBackground, modifier = chipModifier) {
-        Text(
-            com.stoneofhope.stoneofhope.data.tag.PresetTag.label(name),
-            style = textStyle(12),
-            color = AppTheme.colors.neutral90,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 1.dp else 3.dp),
-        )
+        Box(Modifier.padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 1.dp else 3.dp)) {
+            PresetTagMenuText(name, style = textStyle(12), color = AppTheme.colors.neutral90, iconSize = 13.dp, maxLines = 1)
+        }
     }
 }
 

@@ -235,7 +235,7 @@ private fun TagFilterButton(tag: String?, tagNames: List<String>, onTag: (String
                 Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Sell, null, tint = c.blue100, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(tag), style = textStyle(15, weight = FontWeight.SemiBold), color = c.blue100, maxLines = 1)
+                    PresetTagMenuText(tag, style = textStyle(15, weight = FontWeight.SemiBold), color = c.blue100, maxLines = 1, iconSize = 16.dp)
                 }
             }
         }
