@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
@@ -185,8 +186,15 @@ private fun TagMenu(tag: String?, tagNames: List<String>, onTag: (String?) -> Un
     var open by remember { mutableStateOf(false) }
     Box {
         MenuPill(
-            label = tag?.let(PresetTag::label) ?: stringResource(R.string.filter_all),
-            leading = { Icon(Icons.Outlined.Sell, null, tint = AppTheme.colors.neutral90, modifier = Modifier.size(16.dp)) },
+            // Trash: its name with the coral trash icon in place of the tag icon.
+            label = tag?.let { if (PresetTag.of(it) == PresetTag.Trash) it else PresetTag.label(it) } ?: stringResource(R.string.filter_all),
+            leading = {
+                if (tag != null && PresetTag.of(tag) == PresetTag.Trash) {
+                    Icon(Icons.Outlined.Delete, null, tint = com.stoneofhope.stoneofhope.ui.notes.trashCoral(), modifier = Modifier.size(16.dp))
+                } else {
+                    Icon(Icons.Outlined.Sell, null, tint = AppTheme.colors.neutral90, modifier = Modifier.size(16.dp))
+                }
+            },
             onClick = { open = true },
             tag = "momentsTag",
             dropdown = true,

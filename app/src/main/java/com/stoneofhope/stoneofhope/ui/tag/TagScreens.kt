@@ -57,6 +57,7 @@ import com.stoneofhope.stoneofhope.data.sermon.SermonRules
 import com.stoneofhope.stoneofhope.data.tag.PresetTag
 import com.stoneofhope.stoneofhope.data.tag.TagCounts
 import com.stoneofhope.stoneofhope.data.tag.TagRenameResult
+import com.stoneofhope.stoneofhope.ui.notes.PresetTagMenuText
 import com.stoneofhope.stoneofhope.ui.notes.textStyle
 import com.stoneofhope.stoneofhope.ui.theme.AppTheme
 import java.time.ZoneId
@@ -66,12 +67,12 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TagPage(title: String, onBack: () -> Unit, tag: String, content: @Composable (PaddingValues) -> Unit) {
+private fun TagPage(title: String, onBack: () -> Unit, tag: String, titleContent: (@Composable () -> Unit)? = null, content: @Composable (PaddingValues) -> Unit) {
     Scaffold(
         modifier = Modifier.safeDrawingPadding().testTag(tag),
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = titleContent ?: { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 windowInsets = WindowInsets(0),
@@ -136,7 +137,7 @@ fun MyTagsScreen(onBack: () -> Unit, onOpenTag: (String) -> Unit, viewModel: MyT
                         modifier = Modifier.fillMaxWidth().testTag("presetRow_${kind.name}"),
                     ) {
                         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(PresetTag.label(name), style = textStyle(17, weight = FontWeight.SemiBold), color = c.neutral100, modifier = Modifier.weight(1f))
+                            Box(Modifier.weight(1f)) { PresetTagMenuText(name, style = textStyle(17, weight = FontWeight.SemiBold), color = c.neutral100, iconSize = 20.dp) }
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = c.neutral50)
                         }
                     }
@@ -244,7 +245,7 @@ private fun TagRowBody(tag: TagEntity, counts: TagCounts, modifier: Modifier = M
     Surface(onClick = onClick, shape = RoundedCornerShape(14.dp), color = c.surface0, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(PresetTag.label(tag.name), style = textStyle(17, weight = FontWeight.SemiBold), color = c.neutral100)
+                PresetTagMenuText(tag.name, style = textStyle(17, weight = FontWeight.SemiBold), color = c.neutral100, iconSize = 20.dp)
                 val parts = buildList {
                     if (counts.notes > 0) add(pluralStringResource(R.plurals.tag_count_notes, counts.notes, counts.notes))
                     if (counts.comments > 0) add(pluralStringResource(R.plurals.tag_count_comments, counts.comments, counts.comments))
@@ -273,7 +274,10 @@ fun TagNotesScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val c = AppTheme.colors
     val formatter = remember { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT) }
-    TagPage(state.name?.let(PresetTag::label).orEmpty(), onBack, "tagNotes") { padding ->
+    TagPage(
+        state.name?.let(PresetTag::label).orEmpty(), onBack, "tagNotes",
+        titleContent = state.name?.let { name -> { PresetTagMenuText(name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, maxLines = 1) } },
+    ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.loaded && state.isEmpty) {
                 item { Text(stringResource(R.string.tag_nothing), color = c.neutral50, modifier = Modifier.fillMaxWidth().padding(24.dp)) }

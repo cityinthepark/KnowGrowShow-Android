@@ -185,6 +185,10 @@ fun Pill(color: Color, modifier: Modifier = Modifier, content: @Composable () ->
     }
 }
 
+/** iOS / web `--color-trash`: lighter in dark mode. */
+@Composable
+fun trashCoral(): Color = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFFF0997B) else Color(0xFFD85A30)
+
 /** A tag's name with its mark: Trash with the coral trash icon (iOS and web draw it so), the others as [PresetTag.label]. */
 @Composable
 fun PresetTagMenuText(
@@ -198,8 +202,7 @@ fun PresetTagMenuText(
         Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(name), style = style, color = color, maxLines = maxLines)
         return
     }
-    // iOS / web `--color-trash`: lighter in dark mode.
-    val coral = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFFF0997B) else Color(0xFFD85A30)
+    val coral = trashCoral()
     androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Icon(
             androidx.compose.material.icons.Icons.Outlined.Delete, null, tint = coral,
