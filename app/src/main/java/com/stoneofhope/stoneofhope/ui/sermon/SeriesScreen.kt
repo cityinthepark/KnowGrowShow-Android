@@ -464,7 +464,6 @@ fun SeriesDetailScreen(onBack: () -> Unit, viewModel: SeriesDetailViewModel = hi
             Surface(shape = RoundedCornerShape(20.dp), color = c.surface0, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) { DetailRow(stringResource(R.string.series_sermon_count), "$count") }
             }
-            if (!editable) Text(stringResource(R.string.series_read_only), style = textStyle(12), color = c.neutral90)
             if (editable && count == 0) {
                 Button(
                     onClick = { confirmDelete = true },
