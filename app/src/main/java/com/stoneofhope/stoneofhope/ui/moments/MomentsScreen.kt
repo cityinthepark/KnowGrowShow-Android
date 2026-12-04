@@ -194,7 +194,7 @@ private fun TagMenu(tag: String?, tagNames: List<String>, onTag: (String?) -> Un
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.filter_all)) }, leadingIcon = { CheckSlot(tag == null) }, onClick = { onTag(null); open = false })
             tagNames.forEach { name ->
-                DropdownMenuItem(text = { Text(PresetTag.label(name)) }, leadingIcon = { CheckSlot(name == tag) }, onClick = { onTag(name); open = false })
+                DropdownMenuItem(text = { com.stoneofhope.stoneofhope.ui.notes.PresetTagMenuText(name) }, leadingIcon = { CheckSlot(name == tag) }, onClick = { onTag(name); open = false })
             }
         }
     }

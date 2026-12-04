@@ -247,7 +247,7 @@ private fun TagFilterButton(tag: String?, tagNames: List<String>, onTag: (String
             )
             tagNames.forEach { name ->
                 DropdownMenuItem(
-                    text = { Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(name)) },
+                    text = { PresetTagMenuText(name) },
                     leadingIcon = { if (name == tag) Icon(Icons.Filled.Check, null) else Spacer(Modifier.width(24.dp)) },
                     onClick = { onTag(name); open = false },
                 )

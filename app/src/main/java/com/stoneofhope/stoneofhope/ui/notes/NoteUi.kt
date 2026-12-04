@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -180,6 +182,25 @@ fun AnsweredChip(size: Int = 12) {
 fun Pill(color: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(shape = RoundedCornerShape(50), color = color, modifier = modifier) {
         Row(Modifier.padding(start = 7.dp, end = 9.dp, top = 3.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+    }
+}
+
+/** A tag's row in a menu: Trash with the coral trash icon (iOS and web draw it so), the others as [PresetTag.label]. */
+@Composable
+fun PresetTagMenuText(name: String) {
+    if (com.stoneofhope.stoneofhope.data.tag.PresetTag.of(name) != com.stoneofhope.stoneofhope.data.tag.PresetTag.Trash) {
+        Text(com.stoneofhope.stoneofhope.data.tag.PresetTag.label(name))
+        return
+    }
+    // iOS / web `--color-trash`: lighter in dark mode.
+    val coral = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFFF0997B) else Color(0xFFD85A30)
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(
+            androidx.compose.material.icons.Icons.Outlined.Delete, null, tint = coral,
+            modifier = Modifier.size(18.dp),
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+        Text(name)
     }
 }
 
