@@ -98,6 +98,8 @@ sealed interface NoteAction {
     data class RemoveTag(val tagId: String) : NoteAction
     data class Edit(val text: String) : NoteAction
     data object Delete : NoteAction
+    /** The words read from a photo note's picture: saved as a note of its own, so deleting the photo keeps them. */
+    data class SaveRecognizedText(val text: String) : NoteAction
     /** [answered]: the prayer's "Answered today" toggle (details composer / comment sheet). */
     data class Comment(val text: String, val answered: Boolean) : NoteAction
 }

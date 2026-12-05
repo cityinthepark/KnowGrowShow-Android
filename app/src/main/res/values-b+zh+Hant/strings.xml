@@ -665,4 +665,7 @@
     <string name="guide_script_title">從影片擷取筆記</string>
     <string name="guide_youtube_sermon_title">收藏你的影片</string>
     <string name="guide_quick_add_title">4 種快速新增</string>
+    <string name="action_read_picture_text">辨識圖片中的文字</string>
+    <string name="picture_no_text">圖片中沒有辨識到文字</string>
+    <string name="picture_text_saved">文字已存為新筆記</string>
 </resources>

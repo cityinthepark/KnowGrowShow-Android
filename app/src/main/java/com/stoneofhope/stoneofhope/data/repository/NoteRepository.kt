@@ -172,14 +172,14 @@ class NoteRepository @Inject constructor(
      * Captured text (photo OCR, video transcript) is saved as it is, as one note of its own: a verse reference
      * inside it never makes a verse note or a reflection under one (iOS `saveCapturedTextNote`).
      */
-    suspend fun saveCapturedTextNote(text: String, sermonId: String? = null, youtubeID: String? = null) {
+    suspend fun saveCapturedTextNote(text: String, sermonId: String? = null, youtubeID: String? = null, createdAt: Instant? = null) {
         val content = SwiftText.trim(text)
         if (content.isEmpty()) return
         val now = clock.instant()
         noteDao.upsert(
             NoteEntity(
                 id = ObjectIds.newId(), noteType = NoteType.Note, content = content,
-                createdAt = now, updatedAt = now, needsSync = true,
+                createdAt = createdAt ?: now, updatedAt = now, needsSync = true,
             ).withVerseLink(sermonId, youtubeID?.let(SwiftText::trim)?.ifEmpty { null }),
         )
     }

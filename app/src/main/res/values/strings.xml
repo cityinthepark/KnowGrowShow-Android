@@ -686,4 +686,7 @@
     <string name="guide_script_title">Catch notes from videos</string>
     <string name="guide_youtube_sermon_title">Collect your videos</string>
     <string name="guide_quick_add_title">Quick add 4 types</string>
+    <string name="action_read_picture_text">Read text from the picture</string>
+    <string name="picture_no_text">No text found in the picture</string>
+    <string name="picture_text_saved">Text saved as a new note</string>
 </resources>

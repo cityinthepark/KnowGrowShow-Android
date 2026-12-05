@@ -43,6 +43,12 @@ class NoteActionRepository @Inject constructor(
         }
     }
 
+    /** iOS `addOCRNoteIfNeeded`: the text of a photo, as a note of its own in the photo's sermon or video. */
+    suspend fun saveRecognizedText(photo: NoteEntity, text: String) {
+        // One second after the photo, so the text sorts right behind it.
+        notes.saveCapturedTextNote(text, sermonId = photo.sermonId, youtubeID = photo.youtubeID, createdAt = photo.createdAt.plusSeconds(1))
+    }
+
     /**
      * iOS `setPinnedStatus`: pinning logs today in `PinLog`; unpinning applies
      * [LocalSyncOps.daysToRemoveOnUnpin], which only depends on the real today and the logged days.

@@ -309,6 +309,9 @@ private fun NoteDetailActionBar(card: NoteCardUi, onAction: (NoteAction) -> Unit
                     Text(if (answered) "🙌" else "🙏", style = textStyle(19), modifier = Modifier.semantics { contentDescription = description })
                 }
             }
+            if (note.noteType == NoteType.Image) {
+                ReadPictureTextButton(note) { onAction(NoteAction.SaveRecognizedText(it)) }
+            }
             if (note.noteType != NoteType.Image) {
                 IconButton(onClick = {
                     copyToClipboard(context, VerseDisplay.copyText(note, card.displayContent))

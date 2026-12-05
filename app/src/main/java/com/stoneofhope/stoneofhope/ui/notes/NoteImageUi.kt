@@ -10,10 +10,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.DocumentScanner
+import android.widget.Toast
+import androidx.compose.runtime.rememberCoroutineScope
+import com.stoneofhope.stoneofhope.data.image.MlKitTextRecognizer
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -122,5 +128,39 @@ fun NoteImageViewer(note: NoteEntity, onDismiss: () -> Unit) {
                 Icon(Icons.Filled.Close, stringResource(R.string.back), tint = Color.White)
             }
         }
+    }
+}
+
+/**
+ * Reads the words in a photo note's picture on this device and hands them to [onText], to be saved as a note
+ * of their own (so deleting the photo keeps them). Says so, and changes nothing, when the photo is missing or has no words.
+ */
+@Composable
+fun ReadPictureTextButton(note: NoteEntity, onText: (String) -> Unit) {
+    val c = AppTheme.colors
+    val context = LocalContext.current
+    val store = rememberImageStore()
+    val scope = rememberCoroutineScope()
+    var reading by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.action_read_picture_text)
+    val missing = stringResource(R.string.image_unavailable)
+    val none = stringResource(R.string.picture_no_text)
+    val saved = stringResource(R.string.picture_text_saved)
+    IconButton(enabled = !reading, onClick = {
+        reading = true
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                val name = note.imagePath?.takeIf { it.isNotBlank() && store.exists(it) } ?: note.thumbnailPath?.takeIf { it.isNotBlank() && store.exists(it) }
+                name?.let { store.load(it) }?.let { MlKitTextRecognizer().recognize(it).trim() }
+            }
+            reading = false
+            when {
+                text == null -> Toast.makeText(context, missing, Toast.LENGTH_SHORT).show()
+                text.isEmpty() -> Toast.makeText(context, none, Toast.LENGTH_SHORT).show()
+                else -> { onText(text); Toast.makeText(context, saved, Toast.LENGTH_SHORT).show() }
+            }
+        }
+    }, modifier = Modifier.testTag("barReadPicture")) {
+        Icon(Icons.Outlined.DocumentScanner, label, tint = c.neutral90, modifier = Modifier.size(20.dp))
     }
 }

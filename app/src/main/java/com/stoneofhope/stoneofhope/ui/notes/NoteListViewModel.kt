@@ -295,6 +295,7 @@ internal object NoteActionDispatcher {
             is NoteAction.RemoveTag -> actions.removeTag(note.id, action.tagId)
             is NoteAction.Edit -> actions.updateContent(note.id, action.text)
             NoteAction.Delete -> actions.delete(note.id)
+            is NoteAction.SaveRecognizedText -> actions.saveRecognizedText(note, action.text)
             is NoteAction.Comment ->
                 if (action.answered) actions.addAnsweredComment(note.id, action.text.ifEmpty { null })
                 else actions.addComment(note.id, action.text, zone)

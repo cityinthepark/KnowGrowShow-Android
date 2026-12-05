@@ -665,4 +665,7 @@
     <string name="guide_script_title">从视频截取笔记</string>
     <string name="guide_youtube_sermon_title">收藏你的视频</string>
     <string name="guide_quick_add_title">4 种快速添加</string>
+    <string name="action_read_picture_text">识别图片中的文字</string>
+    <string name="picture_no_text">图片中没有识别到文字</string>
+    <string name="picture_text_saved">文字已存为新笔记</string>
 </resources>
