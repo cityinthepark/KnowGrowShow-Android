@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.stoneofhope.stoneofhope.R
@@ -77,10 +78,10 @@ fun WelcomeScreen(
     val context = LocalContext.current
     fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
 
+    Box(Modifier.fillMaxSize().background(pageColor()).safeDrawingPadding()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(pageColor())
             .safeDrawingPadding()
             .padding(bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -108,6 +109,13 @@ fun WelcomeScreen(
             Spacer(Modifier.height(ButtonHeight))
         }
     }
+    if (pagerState.currentPage < finalPage) {
+        TextButton(
+            onClick = { scope.launch { pagerState.animateScrollToPage(finalPage) } },
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 12.dp).testTag("welcomeSkip"),
+        ) { Text(stringResource(R.string.welcome_skip), color = AppTheme.colors.blue100) }
+    }
+    }
 }
 
 /** The clip and its caption together on one card. */
@@ -123,6 +131,7 @@ private fun DemoPage(video: DemoVideo, isActive: Boolean) {
                         clip.file,
                         Modifier.border(1.dp, AppTheme.colors.neutral50.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
                         isActive = isActive,
+                        playOnce = true,
                         uri = clip.uri,
                     )
                 } else {
@@ -183,18 +192,22 @@ private fun SyncChoicePage(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = stringResource(R.string.legal_consent_prefix),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = AppTheme.colors.neutral90,
                     textAlign = TextAlign.Center,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onOpenTerms) { Text(stringResource(R.string.terms_of_use)) }
+                    TextButton(onClick = onOpenTerms) {
+                        Text(stringResource(R.string.terms_of_use), style = MaterialTheme.typography.bodyMedium, textDecoration = TextDecoration.Underline)
+                    }
                     Text(
                         text = stringResource(R.string.legal_consent_middle),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = AppTheme.colors.neutral90,
                     )
-                    TextButton(onClick = onOpenPrivacy) { Text(stringResource(R.string.privacy_policy)) }
+                    TextButton(onClick = onOpenPrivacy) {
+                        Text(stringResource(R.string.privacy_policy), style = MaterialTheme.typography.bodyMedium, textDecoration = TextDecoration.Underline)
+                    }
                 }
             }
         }

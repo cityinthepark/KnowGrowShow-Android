@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +48,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import com.stoneofhope.stoneofhope.R
 import com.stoneofhope.stoneofhope.ui.theme.AppTheme
+import kotlinx.coroutines.delay
 
 /** A feature's icon, with symbols scaled down to look the same size as the emoji ones. */
 @Composable
@@ -80,7 +82,8 @@ fun demoVideoClip(video: DemoVideo, full: Boolean): DemoClip? {
 
 /**
  * Muted inline clip, sized to the video's own shape inside [modifier]'s space. With [onFinish] it plays once and then
- * offers Replay / Finish; without, it loops. While not [isActive] (off screen in a pager) it is paused, and it starts
+ * offers Replay / Finish; without, it loops. With [playOnce] it waits a moment on the first frame, plays once and
+ * leaves a small Replay button. While not [isActive] (off screen in a pager) it is paused, and it starts
  * over each time it becomes active.
  */
 @Composable
@@ -90,6 +93,7 @@ fun DemoVideoView(
     isActive: Boolean = true,
     corner: Dp = 16.dp,
     onFinish: (() -> Unit)? = null,
+    playOnce: Boolean = false,
     uri: String = "asset:///${DemoVideo.DIRECTORY}/$file",
 ) {
     val context = LocalContext.current
@@ -99,7 +103,7 @@ fun DemoVideoView(
     val player = remember(uri) {
         ExoPlayer.Builder(context).build().apply {
             volume = 0f
-            repeatMode = if (onFinish == null) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+            repeatMode = if (onFinish == null && !playOnce) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             setMediaItem(MediaItem.fromUri(uri))
             prepare()
         }
@@ -125,7 +129,17 @@ fun DemoVideoView(
         player.seekTo(0)
         player.play()
     }
-    LaunchedEffect(player, isActive) { if (isActive) restart() else player.pause() }
+    LaunchedEffect(player, isActive) {
+        if (isActive) {
+            finished = false
+            player.seekTo(0)
+            // A pause on the first frame so the caption can be read before the clip moves.
+            if (playOnce) delay(800)
+            player.play()
+        } else {
+            player.pause()
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { if (isActive && !finished) player.play() }
 
@@ -141,6 +155,17 @@ fun DemoVideoView(
             update = { player.setVideoTextureView(it) },
             modifier = Modifier.matchParentSize().clearAndSetSemantics {},
         )
+        if (playOnce && finished) {
+            OutlinedButton(
+                onClick = ::restart,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).testTag("demoReplay"),
+            ) {
+                Icon(Icons.Filled.Replay, null, Modifier.padding(end = 6.dp).size(18.dp))
+                Text(stringResource(R.string.demo_replay))
+            }
+        }
         if (onFinish != null && finished) {
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.TopCenter) {
                 // Near the top: the clips' captions and highlights sit in the middle and lower part.

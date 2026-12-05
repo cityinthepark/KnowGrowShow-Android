@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="welcome_continue">繼續</string>
+    <string name="welcome_skip">跳過</string>
     <string name="welcome_sync_choice_headline">請選擇</string>
     <string name="welcome_sync_choice_register">訂閱以在多台裝置間共享資料</string>
     <string name="welcome_sync_choice_or">或</string>

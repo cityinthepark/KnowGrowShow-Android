@@ -4,6 +4,7 @@
 
     <!-- Welcome onboarding: same copy as iOS Localizable.strings ("Welcome …" keys). -->
     <string name="welcome_continue">Continue</string>
+    <string name="welcome_skip">Skip</string>
     <string name="welcome_sync_choice_headline">Choose an option</string>
     <string name="welcome_sync_choice_register">Subscribe to share data across devices</string>
     <string name="welcome_sync_choice_or">or</string>
