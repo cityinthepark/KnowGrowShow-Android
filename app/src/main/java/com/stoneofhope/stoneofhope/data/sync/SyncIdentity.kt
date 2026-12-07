@@ -3,6 +3,8 @@ package com.stoneofhope.stoneofhope.data.sync
 import com.stoneofhope.stoneofhope.data.remote.firestore.FirebaseBootstrap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.tasks.await
 
 /**
  * iOS `SyncIdentity`: the single choke point every sync trigger reads. Null while signed out,
@@ -17,6 +19,9 @@ interface SyncIdentity {
 
     /** Local sign-out of the Firebase session (data on device is untouched). */
     fun signOut()
+
+    /** Asks the server for a fresh token. Null when the session works, or when that can't be told right now. */
+    suspend fun deadSession(): DeadSession? = null
 }
 
 @Singleton
@@ -36,5 +41,19 @@ class FirebaseSyncIdentity @Inject constructor(
 
     override fun signOut() {
         if (bootstrap.configured.value) bootstrap.auth.signOut()
+    }
+
+    override suspend fun deadSession(): DeadSession? {
+        if (!bootstrap.configured.value) return null
+        // No user although this device is linked: the SDK signed out by itself (every sign-out of ours clears the flag first).
+        val user = bootstrap.auth.currentUser ?: return DeadSession.Expired.takeIf { flags.hasLinkedCloudAccount }
+        return try {
+            user.getIdToken(true).await()
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            DeadSession.from(e)
+        }
     }
 }

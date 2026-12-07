@@ -125,6 +125,12 @@ class SubscriptionStoreTest {
         assertEquals(SubscriptionStore.PurchaseResult.Pending, buy())
         billing.outcome = PurchaseOutcome.Failed
         assertEquals("nothing owned: certainly not bought", SubscriptionStore.PurchaseResult.Unavailable, buy())
+        billing.outcome = refusal(com.android.billingclient.api.BillingClient.BillingResponseCode.NETWORK_ERROR)
+        assertEquals(SubscriptionStore.PurchaseResult.Offline, buy())
+        billing.outcome = refusal(com.android.billingclient.api.BillingClient.BillingResponseCode.BILLING_UNAVAILABLE)
+        assertEquals(SubscriptionStore.PurchaseResult.NotAllowed, buy())
+        billing.outcome = refusal(com.android.billingclient.api.BillingClient.BillingResponseCode.ITEM_UNAVAILABLE)
+        assertEquals(SubscriptionStore.PurchaseResult.NotForSale, buy())
         assertTrue(billing.acknowledged.isEmpty())
         billing.owned = listOf(StorePurchase("tok-9", isPending = false, acknowledged = true))
         assertEquals("a purchase exists: do not call it failed", SubscriptionStore.PurchaseResult.Activating, buy())

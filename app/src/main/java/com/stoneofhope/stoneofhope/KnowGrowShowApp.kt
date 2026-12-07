@@ -439,6 +439,9 @@ fun KnowGrowShowApp(
 
     // iOS AppRootView: one-time "signed out because the cloud was cleared elsewhere" alert.
     CloudResetNoticeDialog()
+    com.stoneofhope.stoneofhope.ui.account.SessionExpiredNoticeDialog(
+        onShow = { navController.navigate(Routes.Welcome) { popUpTo(navController.graph.id) { inclusive = true } } },
+    )
 
     // iOS: a link shared from the YouTube app opens the new-video sheet over whatever is on screen.
     share?.let { shared ->

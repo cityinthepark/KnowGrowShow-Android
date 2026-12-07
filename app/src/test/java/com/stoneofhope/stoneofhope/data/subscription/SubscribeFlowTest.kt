@@ -138,7 +138,7 @@ class SubscribeFlowTest {
 
     @Test fun anUnreadableSubscriptionNeverOpensThePaymentSheet() = runTest {
         remote.subscription.unreachable = true
-        assertEquals(SubscribeFlow.Outcome.Unavailable, run())
+        assertEquals(SubscribeFlow.Outcome.Offline, run())
         assertTrue(billing.accountIds.isEmpty())
         assertSignedOut()
     }

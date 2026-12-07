@@ -56,6 +56,22 @@ sealed interface PurchaseOutcome {
     data object AlreadyOwned : PurchaseOutcome
     data object Cancelled : PurchaseOutcome
     data object Failed : PurchaseOutcome
+
+    /** Failed for a reason Google Play named. */
+    data class Refused(val reason: Reason) : PurchaseOutcome
+
+    enum class Reason { Offline, NotAllowed, NotForSale }
+}
+
+/** A card problem is shown by Play's own sheet and comes back as a cancel, so it has no reason here. */
+fun refusal(responseCode: Int): PurchaseOutcome = when (responseCode) {
+    BillingClient.BillingResponseCode.SERVICE_DISCONNECTED,
+    BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE,
+    BillingClient.BillingResponseCode.NETWORK_ERROR,
+    -> PurchaseOutcome.Refused(PurchaseOutcome.Reason.Offline)
+    BillingClient.BillingResponseCode.BILLING_UNAVAILABLE -> PurchaseOutcome.Refused(PurchaseOutcome.Reason.NotAllowed)
+    BillingClient.BillingResponseCode.ITEM_UNAVAILABLE -> PurchaseOutcome.Refused(PurchaseOutcome.Reason.NotForSale)
+    else -> PurchaseOutcome.Failed
 }
 
 /** What `SubscriptionStore` needs from Google Play Billing, so its flow can be tested without the Play Store. */
@@ -165,7 +181,7 @@ class PlayBillingPort @Inject constructor(
         val launched = client.launchBillingFlow(activity, flowParams)
         if (launched.responseCode != BillingClient.BillingResponseCode.OK) {
             pendingPurchase = null
-            return PurchaseOutcome.Failed
+            return refusal(launched.responseCode)
         }
         return try {
             outcome.await()
@@ -200,7 +216,7 @@ class PlayBillingPort @Inject constructor(
         }
         BillingClient.BillingResponseCode.USER_CANCELED -> PurchaseOutcome.Cancelled
         BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> PurchaseOutcome.AlreadyOwned
-        else -> PurchaseOutcome.Failed
+        else -> refusal(result.responseCode)
     }
 
     private fun Purchase.toStore() = StorePurchase(

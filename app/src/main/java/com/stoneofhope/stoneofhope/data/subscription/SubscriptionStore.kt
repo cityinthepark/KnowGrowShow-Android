@@ -91,6 +91,15 @@ class SubscriptionStore @Inject constructor(
         /** The store could not sell it: nothing charged. */
         Unavailable,
 
+        /** No connection to Google Play: nothing charged. */
+        Offline,
+
+        /** Google Play cannot take payments on this device or account: nothing charged. */
+        NotAllowed,
+
+        /** Not sold to this Play account (country / region): nothing charged. */
+        NotForSale,
+
         /** This Google account's subscription is in use by another account. */
         OtherAccount,
     }
@@ -108,6 +117,11 @@ class SubscriptionStore @Inject constructor(
                 PurchaseOutcome.Cancelled -> PurchaseResult.Declined
                 // "Failed" is not proof that nothing was bought: only say so when this Google account owns nothing.
                 PurchaseOutcome.Failed -> if (ownsNothing()) PurchaseResult.Unavailable else PurchaseResult.Activating
+                is PurchaseOutcome.Refused -> if (!ownsNothing()) PurchaseResult.Activating else when (outcome.reason) {
+                    PurchaseOutcome.Reason.Offline -> PurchaseResult.Offline
+                    PurchaseOutcome.Reason.NotAllowed -> PurchaseResult.NotAllowed
+                    PurchaseOutcome.Reason.NotForSale -> PurchaseResult.NotForSale
+                }
             }
         } catch (e: CancellationException) {
             throw e

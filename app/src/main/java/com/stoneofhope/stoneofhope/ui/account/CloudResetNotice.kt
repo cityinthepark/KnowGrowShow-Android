@@ -4,6 +4,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -41,6 +42,31 @@ fun CloudResetNoticeDialog(viewModel: CloudResetNoticeViewModel = hiltViewModel(
         onDismissRequest = viewModel::dismiss,
         title = { Text(stringResource(R.string.cloud_reset_title)) },
         text = { Text(stringResource(R.string.cloud_reset_message)) },
+        confirmButton = { TextButton(onClick = viewModel::dismiss) { Text(stringResource(android.R.string.ok)) } },
+    )
+}
+
+@HiltViewModel
+class SessionExpiredNoticeViewModel @Inject constructor(private val flags: CloudAccountFlags) : ViewModel() {
+
+    val visible: StateFlow<Boolean> = flags.showSessionExpiredNoticeFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, flags.showSessionExpiredNotice)
+
+    fun dismiss() {
+        flags.showSessionExpiredNotice = false
+    }
+}
+
+/** Shown after [com.stoneofhope.stoneofhope.data.account.SessionGuard] signed out; [onShow] goes to the Welcome page. */
+@Composable
+fun SessionExpiredNoticeDialog(onShow: () -> Unit, viewModel: SessionExpiredNoticeViewModel = hiltViewModel()) {
+    val visible by viewModel.visible.collectAsStateWithLifecycle()
+    if (!visible) return
+    LaunchedEffect(Unit) { onShow() }
+    AlertDialog(
+        onDismissRequest = viewModel::dismiss,
+        title = { Text(stringResource(R.string.session_expired_title)) },
+        text = { Text(stringResource(R.string.session_expired_message)) },
         confirmButton = { TextButton(onClick = viewModel::dismiss) { Text(stringResource(android.R.string.ok)) } },
     )
 }

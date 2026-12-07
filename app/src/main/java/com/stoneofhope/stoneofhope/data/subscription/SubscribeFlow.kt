@@ -37,6 +37,9 @@ class SubscribeFlow @Inject constructor(
         SignInFailed,
         NotCompleted,
         Unavailable,
+        Offline,
+        NotAllowed,
+        NotForSale,
         Pending,
         Activating,
         NothingToRestore,
@@ -82,7 +85,7 @@ class SubscribeFlow @Inject constructor(
 
     private suspend fun afterSignIn(activity: Activity, kind: Kind, uid: String): Outcome {
         // Never open a payment sheet without knowing whether this account is already subscribed.
-        val read = service.readFromServer(uid) as? ServerRead.Found ?: return Outcome.Unavailable
+        val read = service.readFromServer(uid) as? ServerRead.Found ?: return Outcome.Offline
         val entitlement = SubscriptionEntitlement.of(read.state)
         if (!SubscriptionPurchaseRules.canPurchase(entitlement, clock.instant())) return Outcome.Subscribed
 
@@ -104,6 +107,9 @@ class SubscribeFlow @Inject constructor(
             SubscriptionStore.PurchaseResult.Activating -> Outcome.Activating
             SubscriptionStore.PurchaseResult.Declined -> Outcome.NotCompleted
             SubscriptionStore.PurchaseResult.Unavailable -> Outcome.Unavailable
+            SubscriptionStore.PurchaseResult.Offline -> Outcome.Offline
+            SubscriptionStore.PurchaseResult.NotAllowed -> Outcome.NotAllowed
+            SubscriptionStore.PurchaseResult.NotForSale -> Outcome.NotForSale
             SubscriptionStore.PurchaseResult.OtherAccount -> Outcome.OtherAccount
         }
     }
@@ -111,6 +117,9 @@ class SubscribeFlow @Inject constructor(
     private companion object {
         const val TAG = "SubscribeFlow"
         // OtherAccount too: the user has to be able to choose the original account.
-        val SIGN_OUT_AFTER = setOf(Outcome.NotCompleted, Outcome.Unavailable, Outcome.NothingToRestore, Outcome.OtherAccount)
+        val SIGN_OUT_AFTER = setOf(
+            Outcome.NotCompleted, Outcome.Unavailable, Outcome.Offline, Outcome.NotAllowed, Outcome.NotForSale,
+            Outcome.NothingToRestore, Outcome.OtherAccount,
+        )
     }
 }

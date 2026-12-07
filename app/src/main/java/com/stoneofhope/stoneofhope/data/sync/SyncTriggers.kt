@@ -40,6 +40,7 @@ class SyncTriggers @Inject constructor(
     private val ops: LocalSyncOps,
     private val db: AppDatabase,
     private val clock: Clock,
+    private val sessionGuard: com.stoneofhope.stoneofhope.data.account.SessionGuard,
 ) {
     private var started = false
     private var coldStart = true
@@ -57,6 +58,7 @@ class SyncTriggers @Inject constructor(
                 scope.launch {
                     // Local and account-independent: a pinned note logs each day the app is opened.
                     db.withTransaction { ops.refreshTodayLedgerForPinnedNotes(clock.instant(), ZoneId.systemDefault()) }
+                    if (sessionGuard.signOutIfDead()) return@launch
                     identity.currentAuthUid?.let { if (full) subscription.fullSyncWhenAllowed(it) else cloudSync.autoSync(it) }
                     // Also while sync is paused for an expired subscription.
                     identity.sessionUid?.let { reconcileSubscription(it) }
@@ -91,6 +93,8 @@ class SyncTriggers @Inject constructor(
 
     /** Sign-in → full sync (pull this account's data, upload local rows). Switch / sign-out → drop the key. */
     private fun onAuthChanged() {
+        // The SDK can sign out on its own while refreshing a token; the guard finishes that off.
+        if (identity.sessionUid == null) scope.launch { sessionGuard.signOutIfDead() }
         val uid = identity.currentAuthUid
         val previous = lastAuthUid
         if (uid == previous) return

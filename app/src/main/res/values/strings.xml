@@ -545,6 +545,8 @@
     <string name="account_auth_no_user">No active session. Restart the app and try again.</string>
     <string name="cloud_reset_title">Signed Out</string>
     <string name="cloud_reset_message">The cloud data for this account was cleared from another device, so you\'ve been signed out here. Your data on this device is untouched.</string>
+    <string name="session_expired_title">Signed Out</string>
+    <string name="session_expired_message">Your sign-in is no longer valid. Please register or sign in again. Your data on this device is untouched.</string>
     <string name="sync_section">Sync</string>
     <string name="sync_conflicts">Sync Conflicts</string>
     <string name="sync_conflicts_empty">No sync conflicts.</string>
@@ -642,8 +644,11 @@
     <string name="subscription_end_footer">After your subscription expires, the web version will no longer be available. You can still use the app on this device, with no changes.</string>
     <string name="subscribe_working">Working…</string>
     <string name="subscribe_message_sign_in_failed">Sign-in didn\'t work. Please try again.</string>
-    <string name="subscribe_message_not_completed">The subscription wasn\'t completed. You were not charged.</string>
+    <string name="subscribe_message_not_completed">Subscription cancelled. You were not charged.</string>
     <string name="subscribe_message_unavailable">Can\'t subscribe right now. You were not charged. Please try again later.</string>
+    <string name="subscribe_message_offline">Couldn\'t connect. Check your network and try again. You were not charged.</string>
+    <string name="subscribe_message_not_allowed">Google Play can\'t take payments on this device. Check that you\'re signed in to the Play Store and have a payment method. You were not charged.</string>
+    <string name="subscribe_message_not_for_sale">This subscription isn\'t available in your Google Play country or region. You were not charged.</string>
     <string name="subscribe_message_pending">Waiting for approval. The subscription starts once approved.</string>
     <string name="subscribe_message_activating">Subscription successful. Activating…</string>
     <string name="subscribe_message_nothing_to_restore">No subscription to restore.</string>

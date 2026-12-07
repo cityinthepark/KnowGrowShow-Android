@@ -524,6 +524,8 @@
     <string name="account_auth_no_user">沒有使用中的工作階段，請重新啟動 App 後再試。</string>
     <string name="cloud_reset_title">已登出</string>
     <string name="cloud_reset_message">此帳號的雲端資料已在另一台裝置上被清除，因此這台裝置已自動登出。本機上的資料不受影響。</string>
+    <string name="session_expired_title">已登出</string>
+    <string name="session_expired_message">你的登入已失效，請重新註冊或登入。本機上的資料不受影響。</string>
     <string name="sync_section">同步</string>
     <string name="sync_conflicts">同步衝突</string>
     <string name="sync_conflicts_empty">暫無同步衝突。</string>
@@ -621,8 +623,11 @@
     <string name="subscription_end_footer">訂閱到期後將無法使用網頁版。本機上的 app 仍可照常使用。</string>
     <string name="subscribe_working">正在處理…</string>
     <string name="subscribe_message_sign_in_failed">登入沒有成功，請再試一次</string>
-    <string name="subscribe_message_not_completed">訂閱未完成，沒有扣款</string>
+    <string name="subscribe_message_not_completed">訂閱已取消，沒有扣款</string>
     <string name="subscribe_message_unavailable">暫時無法訂閱，沒有扣款，請稍後再試</string>
+    <string name="subscribe_message_offline">連線失敗，請檢查網路後重試。沒有扣款</string>
+    <string name="subscribe_message_not_allowed">這部裝置上的 Google Play 無法付款，請確認已登入 Play 商店並新增了付款方式。沒有扣款</string>
+    <string name="subscribe_message_not_for_sale">你的 Google Play 所在國家或地區暫不提供此訂閱。沒有扣款</string>
     <string name="subscribe_message_pending">等待批准中，批准後自動開通</string>
     <string name="subscribe_message_activating">訂閱已成功，正在開通…</string>
     <string name="subscribe_message_nothing_to_restore">沒有找到可恢復的訂閱</string>

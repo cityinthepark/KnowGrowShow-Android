@@ -337,6 +337,9 @@ object AccountMessages {
         SubscribeFlow.Outcome.SignInFailed -> R.string.subscribe_message_sign_in_failed
         SubscribeFlow.Outcome.NotCompleted -> R.string.subscribe_message_not_completed
         SubscribeFlow.Outcome.Unavailable -> R.string.subscribe_message_unavailable
+        SubscribeFlow.Outcome.Offline -> R.string.subscribe_message_offline
+        SubscribeFlow.Outcome.NotAllowed -> R.string.subscribe_message_not_allowed
+        SubscribeFlow.Outcome.NotForSale -> R.string.subscribe_message_not_for_sale
         SubscribeFlow.Outcome.Pending -> R.string.subscribe_message_pending
         SubscribeFlow.Outcome.Activating -> R.string.subscribe_message_activating
         SubscribeFlow.Outcome.NothingToRestore -> R.string.subscribe_message_nothing_to_restore

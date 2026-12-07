@@ -71,6 +71,20 @@ class CloudAccountFlags(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean("pendingWipeIsAccountDeletion", false)
         set(value) = prefs.edit().putBoolean("pendingWipeIsAccountDeletion", value).apply()
 
+    /** One-time notice: "your sign-in is no longer valid; sign in again". */
+    var showSessionExpiredNotice: Boolean
+        get() = prefs.getBoolean("showSessionExpiredNotice", false)
+        set(value) = prefs.edit().putBoolean("showSessionExpiredNotice", value).apply()
+
+    val showSessionExpiredNoticeFlow: Flow<Boolean> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "showSessionExpiredNotice") trySend(showSessionExpiredNotice)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(showSessionExpiredNotice)
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
     /** One-time notice: "signed out because another device cleared the cloud; local data kept". */
     var showCloudResetNotice: Boolean
         get() = prefs.getBoolean("showCloudResetNotice", false)
