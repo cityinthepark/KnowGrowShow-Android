@@ -332,6 +332,7 @@
     <string name="series_sort_name">按系列名稱</string>
     <string name="merge">合併</string>
     <string name="merge_title">合併講道？</string>
+    <string name="merge_confirm">這是同一篇講道嗎？要把筆記合併過去嗎？</string>
     <string name="share_not_youtube">只能加入 YouTube 連結。</string>
     <string name="bible_ref_help_sermon_intro">講道經文支援單本書與多章節。</string>
     <string name="bible_ref_help_sermon_verses">第 2 章，第 1–5 節</string>

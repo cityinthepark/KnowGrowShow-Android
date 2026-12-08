@@ -109,6 +109,7 @@ object SermonRules {
             .map { MergeTarget(it, displayTitle(it), noteCounts[it.id] ?: 0) }
             .sortedWith(compareBy<MergeTarget> { !it.canMerge }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title })
 
-    /** iOS: "Merge" shows on a row with notes when the day has two sermons or more. */
-    fun canOfferMerge(noteCount: Int, sermonsThatDay: Int): Boolean = noteCount > 0 && sermonsThatDay >= 2
+    /** iOS: "Merge" shows on a row with notes when another sermon of the day can receive them. */
+    fun canOfferMerge(source: SermonEntity, sameDay: List<SermonEntity>, noteCounts: Map<String, Int>): Boolean =
+        (noteCounts[source.id] ?: 0) > 0 && mergeTargets(source, sameDay, noteCounts).any { it.canMerge }
 }

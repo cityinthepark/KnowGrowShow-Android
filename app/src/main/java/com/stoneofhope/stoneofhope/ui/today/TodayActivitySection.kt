@@ -212,7 +212,7 @@ private fun SermonsCard(rows: List<TodayActivity.SermonRow>, isToday: Boolean, n
                 noteCount = row.noteCount,
                 tagNames = row.tagNames,
                 isToday = isToday,
-                canMerge = SermonRules.canOfferMerge(row.noteCount, rows.size),
+                canMerge = SermonRules.canOfferMerge(row.sermon, rows.map { it.sermon }, noteCounts),
                 nav = nav,
                 onMerge = { mergeSource = row.sermon },
             )

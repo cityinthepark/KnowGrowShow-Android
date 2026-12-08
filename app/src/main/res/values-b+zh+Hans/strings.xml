@@ -332,6 +332,7 @@
     <string name="series_sort_name">按系列名称</string>
     <string name="merge">合并</string>
     <string name="merge_title">合并讲道？</string>
+    <string name="merge_confirm">这是同一篇讲道吗？要把笔记合并过去吗？</string>
     <string name="share_not_youtube">只能添加 YouTube 链接。</string>
     <string name="bible_ref_help_sermon_intro">讲道经文支持单本书和多章节。</string>
     <string name="bible_ref_help_sermon_verses">第 2 章，第 1–5 节</string>

@@ -351,6 +351,7 @@
     <string name="series_sort_name">By Series Names</string>
     <string name="merge">Merge</string>
     <string name="merge_title">Merge sermon?</string>
+    <string name="merge_confirm">Is this the same sermon? Merge your notes into it?</string>
     <string name="share_not_youtube">Only YouTube links can be added.</string>
     <string name="bible_ref_help_sermon_intro">A sermon covers one book and one or more chapters.</string>
     <string name="bible_ref_help_sermon_verses">Chapter 2, verses 1–5</string>

@@ -205,8 +205,9 @@ class SermonParsingTest {
         val targets = SermonRules.mergeTargets(a, listOf(a, b, c), mapOf("A" to 2, "b" to 1))
         assertEquals(listOf("C", "b"), targets.map { it.sermon.id })
         assertEquals(listOf(true, false), targets.map { it.canMerge })
-        assertTrue(SermonRules.canOfferMerge(noteCount = 1, sermonsThatDay = 2))
-        assertFalse(SermonRules.canOfferMerge(noteCount = 0, sermonsThatDay = 2))
-        assertFalse(SermonRules.canOfferMerge(noteCount = 3, sermonsThatDay = 1))
+        assertTrue(SermonRules.canOfferMerge(a, listOf(a, b), mapOf(a.id to 1)))
+        assertFalse(SermonRules.canOfferMerge(a, listOf(a, b), emptyMap()))
+        assertFalse(SermonRules.canOfferMerge(a, listOf(a), mapOf(a.id to 3)))
+        assertFalse(SermonRules.canOfferMerge(a, listOf(a, b), mapOf(a.id to 1, b.id to 1)))
     }
 }

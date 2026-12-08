@@ -527,7 +527,7 @@ fun SeriesSort.label(): Int = when (this) {
     SeriesSort.Name -> R.string.series_sort_name
 }
 
-/** iOS `SermonMergePickerOverlay`: "Move N notes from … to:", only sermons without notes can receive. */
+/** iOS `SermonMergePickerOverlay`: "Move N notes from … to:"; choosing asks once more, since the sermon is removed. */
 @Composable
 fun MergeSermonDialog(
     sourceTitle: String,
@@ -537,6 +537,10 @@ fun MergeSermonDialog(
     onDismiss: () -> Unit,
 ) {
     val c = AppTheme.colors
+    // With one place to go, ask about it straight away.
+    val only = targets.singleOrNull { it.canMerge }
+    var chosenId by remember { mutableStateOf(only?.sermon?.id) }
+    val chosen = targets.firstOrNull { it.sermon.id == chosenId && it.canMerge }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.merge_title)) },
@@ -544,17 +548,48 @@ fun MergeSermonDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(pluralStringResource(R.plurals.merge_subtitle, sourceNoteCount, sourceNoteCount, sourceTitle), color = c.neutral90)
                 HorizontalDivider()
-                targets.forEach { t ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (t.canMerge) 1f else 0.5f)) {
-                        Text(t.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (t.noteCount > 0) Text("${t.noteCount}", color = c.neutral90, modifier = Modifier.padding(horizontal = 8.dp))
-                        TextButton(onClick = { onMerge(t.sermon.id) }, enabled = t.canMerge, modifier = Modifier.testTag("mergeInto_${t.sermon.id}")) {
-                            Text(stringResource(R.string.merge))
+                if (chosen != null) {
+                    MergeTargetText(chosen, Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.merge_confirm))
+                } else {
+                    targets.forEach { t ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(if (t.canMerge) 1f else 0.5f)) {
+                            MergeTargetText(t, Modifier.weight(1f))
+                            if (t.noteCount > 0) Text("${t.noteCount}", color = c.neutral90, modifier = Modifier.padding(horizontal = 8.dp))
+                            TextButton(onClick = { chosenId = t.sermon.id }, enabled = t.canMerge, modifier = Modifier.testTag("mergeInto_${t.sermon.id}")) {
+                                Text(stringResource(R.string.merge))
+                            }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = {
+            if (chosen != null) {
+                TextButton(onClick = { onMerge(chosen.sermon.id) }, modifier = Modifier.testTag("mergeConfirm")) {
+                    Text(stringResource(R.string.merge))
+                }
+            } else {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+        dismissButton = if (chosen == null) null else {
+            {
+                TextButton(onClick = { if (only != null) onDismiss() else chosenId = null }) {
+                    Text(stringResource(if (only != null) R.string.cancel else R.string.back))
+                }
+            }
+        },
     )
+}
+
+/** The title (which starts with the passage) and the preacher, to tell the day's sermons apart. */
+@Composable
+private fun MergeTargetText(target: com.stoneofhope.stoneofhope.data.sermon.SermonRules.MergeTarget, modifier: Modifier) {
+    Column(modifier) {
+        Text(target.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        target.sermon.preacher?.trim()?.ifEmpty { null }?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = AppTheme.colors.neutral90, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
