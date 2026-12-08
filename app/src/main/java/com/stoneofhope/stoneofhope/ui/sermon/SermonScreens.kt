@@ -1,5 +1,9 @@
 package com.stoneofhope.stoneofhope.ui.sermon
 
+import com.stoneofhope.stoneofhope.data.sermon.SermonOutlineItem
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.stoneofhope.stoneofhope.data.sermon.SermonOutline
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -236,7 +240,38 @@ class SermonViewModel @Inject constructor(
 
     fun saveNote(content: String, chapterNote: Boolean) {
         val s = sermon.value ?: return
-        viewModelScope.launch { noticeIfTextMissing(sermons.saveNote(sermonId, content, anchorChapter(s), chapterNote, zone)) }
+        viewModelScope.launch {
+            val result = sermons.saveNote(sermonId, content, anchorChapter(s), chapterNote, zone)
+            noticeIfTextMissing(result)
+            val verse = (result as? NoteInputSaveResult.Verse)?.result
+            if (verse != null && verse.alreadyThere && verse.reflection == null) _existingVerse.tryEmit(verse.anchor.id)
+        }
+    }
+
+    private val _existingVerse = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /** iOS `verseAlreadyInSermon`: the typed verses are already in the sermon's notes. */
+    val existingVerse: SharedFlow<String> = _existingVerse.asSharedFlow()
+
+    private val _capturedOutline = MutableStateFlow<String?>(null)
+
+    /** Text just read from a picture that looks like the outline slide, waiting for a yes or no. */
+    val capturedOutline: StateFlow<String?> = _capturedOutline.asStateFlow()
+
+    fun outlineItems(text: String) = SermonOutline.items(text, bibleRefLanguages.matching)
+
+    fun createOutline() {
+        val text = _capturedOutline.value ?: return
+        _capturedOutline.value = null
+        viewModelScope.launch { sermons.addOutline(sermonId, text, zone) }
+    }
+
+    fun dismissOutline() {
+        _capturedOutline.value = null
+    }
+
+    fun setSectionTitle(noteId: String, title: String) {
+        viewModelScope.launch { noteRepository.setSectionTitle(noteId, title) }
     }
 
     override suspend fun addImageNote(saved: SavedImage) {
@@ -246,6 +281,8 @@ class SermonViewModel @Inject constructor(
     override suspend fun addRecognizedText(text: String) {
         if (sermon.value == null) return
         sermons.saveScriptText(sermonId, text)
+        // One matching line can be chance; an outline has at least two points.
+        if (outlineItems(text).size >= 2) _capturedOutline.value = text
     }
 
     fun onAction(note: NoteEntity, action: NoteAction) {
@@ -292,6 +329,8 @@ fun SermonScreen(
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     NoticeEffect(viewModel.notice, snackbar)
+    val capturedOutline by viewModel.capturedOutline.collectAsStateWithLifecycle()
+    capturedOutline?.let { OutlineDialog(viewModel.outlineItems(it), viewModel::createOutline, viewModel::dismissOutline) }
 
     val s = sermonState.value
     if (s == null) {
@@ -319,6 +358,8 @@ fun SermonScreen(
         onAddImages = viewModel::addImages,
         imageErrors = viewModel.imageErrors,
         snackbar = snackbar,
+        existingVerse = viewModel.existingVerse,
+        onSectionTitle = viewModel::setSectionTitle,
         actions = {
             if (s.isUserData) TextButton(onClick = { onEdit(s.id) }, modifier = Modifier.testTag("sermonEdit")) { Text(stringResource(R.string.action_edit)) }
         },
@@ -351,6 +392,23 @@ fun SermonScreen(
                 }
             }
         },
+    )
+}
+
+/** iOS asks once before building the sections of a captured outline. */
+@Composable
+private fun OutlineDialog(items: List<SermonOutlineItem>, onCreate: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.outline_found, items.size)) },
+        text = {
+            Text(
+                items.joinToString("\n") { "${it.title}  (${it.verseLabel})" },
+                modifier = Modifier.verticalScroll(rememberScrollState()).testTag("outlineList"),
+            )
+        },
+        confirmButton = { TextButton(onClick = onCreate, modifier = Modifier.testTag("outlineCreate")) { Text(stringResource(R.string.action_create)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

@@ -44,13 +44,15 @@ object TodayActivityBuilder {
     /**
      * iOS `chaptersWithNotes(on:)`: marked read, plus chapters of the Bible verse notes and chapter notes written
      * that day. A prayer or quick note that merely refers to a verse doesn't count as reading its chapter (iOS
-     * counts those too, and the Reading Log then disagrees with the card: IOS_ISSUES P1).
+     * counts those too, and the Reading Log then disagrees with the card: IOS_ISSUES P1). Neither does anything
+     * written in a sermon: its verses are mostly cross-references, and the sermon's own chapters are logged
+     * when the sermon is saved.
      */
     internal fun chaptersReadOn(logs: List<ChapterLogEntity>, notesThatDay: List<NoteEntity>): List<TodayActivity.ChapterRead> {
         val logged = logs.map { TodayActivity.ChapterRead(it.bookOrd, it.chapter, isLogged = true) }
         val seen = logged.map { it.bookOrd to it.chapter }.toSet()
         val noted = notesThatDay
-            .filter { it.noteType == NoteType.BibleVerse || it.isChapterNote }
+            .filter { it.sermonId == null && (it.noteType == NoteType.BibleVerse || it.isChapterNote) }
             .mapNotNull { n ->
                 val book = n.bookOrd ?: return@mapNotNull null
                 val chapter = n.chapterOrd?.takeIf { it > 0 } ?: return@mapNotNull null
@@ -120,7 +122,7 @@ object TodayActivityBuilder {
             chaptersRead = chaptersReadOn(chaptersRead, createdThatDay),
             sermons = sermons
                 .sortedWith(compareBy({ it.createdAt }, { it.title }))
-                .map { s -> TodayActivity.SermonRow(s, sermonNotes.count { it.sermonId == s.id }, names(s.tagIds)) },
+                .map { s -> TodayActivity.SermonRow(s, sermonNotes.count { it.sermonId == s.id && it.noteType != NoteType.OutlineSection }, names(s.tagIds)) },
             videos = videos
                 .sortedByDescending { it.createdAt }
                 .map { v -> TodayActivity.VideoRow(v, videoNotes.count { it.youtubeID == v.youtubeID }, names(v.tagIds)) },

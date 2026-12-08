@@ -69,6 +69,10 @@ data class NoteCardUi(
      * pages fill this (iOS draws their rows without the compact "open note details" entry).
      */
     val inline: List<ThreadItem> = emptyList(),
+    /** An anchor's text per version, for numbering the verses of a range. */
+    val verseBlocks: List<VerseVersionBlock> = emptyList(),
+    /** Sermon page, a section's first verse: the title above it, "" for a section not named yet. */
+    val sectionHeading: String? = null,
 ) {
     val isAnchor: Boolean get() = note.noteType == NoteType.BibleVerse
     val threadCount: Int get() = when (val t = thread) { is CompactSummary.Notes -> t.count; is CompactSummary.Comments -> t.count }
@@ -143,6 +147,7 @@ internal object NoteCards {
             prayerRef = prayerRef,
             verseRef = (note.bibleVerseRef ?: note.anchoredVerseRef)?.takeIf { it.isNotEmpty() },
             bodyMarks = bodyMarks,
+            verseBlocks = VerseDisplay.versionBlocks(note, selectedVersions, verses, marksByVerseId),
         )
     }
 }

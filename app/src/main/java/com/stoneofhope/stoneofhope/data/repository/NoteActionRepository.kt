@@ -10,6 +10,7 @@ import com.stoneofhope.stoneofhope.data.local.entity.NoteEntity
 import com.stoneofhope.stoneofhope.data.local.entity.TagEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.model.ObjectIds
+import com.stoneofhope.stoneofhope.data.model.isVerseReflection
 import com.stoneofhope.stoneofhope.data.notes.isAnsweredMarker
 import com.stoneofhope.stoneofhope.data.notes.linkedAnsweredCommentId
 import com.stoneofhope.stoneofhope.data.sync.LocalSyncOps
@@ -119,10 +120,12 @@ class NoteActionRepository @Inject constructor(
      */
     suspend fun updateContent(noteId: String, newContent: String) {
         if (SwiftText.trim(newContent).isEmpty()) return
+        val old = noteDao.getById(noteId) ?: return
+        val content = if (old.isVerseReflection) notes.writingOutVerses(newContent, old.content) else newContent
         val now = clock.instant()
         update(noteId) { note ->
             if (note.noteType == NoteType.BibleVerse || note.noteType == NoteType.Image) null
-            else note.copy(content = newContent, needsSync = true, updatedAt = now)
+            else note.copy(content = content, needsSync = true, updatedAt = now)
         }
     }
 
@@ -147,11 +150,12 @@ class NoteActionRepository @Inject constructor(
         if (text.isEmpty()) return
         val note = noteDao.getById(noteId) ?: return
         val now = clock.instant()
+        val commentId = ObjectIds.newId()
         db.withTransaction {
             val live = noteDao.getById(noteId) ?: return@withTransaction
             val copyAnchor = live.noteType != NoteType.Prayer
             val comment = NoteCommentEntity(
-                id = ObjectIds.newId(), noteId = noteId, content = text, createdAt = now,
+                id = commentId, noteId = noteId, content = text, createdAt = now,
                 bookOrd = live.bookOrd.takeIf { copyAnchor }, chapterOrd = live.chapterOrd.takeIf { copyAnchor },
                 verseStart = live.verseStart.takeIf { copyAnchor }, verseEnd = live.verseEnd.takeIf { copyAnchor },
                 versionAbbr = live.versionAbbr.takeIf { copyAnchor }, refKey = live.refKey.takeIf { copyAnchor },
@@ -160,6 +164,8 @@ class NoteActionRepository @Inject constructor(
             commentDao.upsert(comment.copy(chapterKey = BibleAnchorKey.chapterKey(comment.bookOrd, comment.chapterOrd)))
             noteDao.upsert(live.copy(needsSync = true, updatedAt = now))
         }
+        // Saved as typed first, so nothing is lost while the verse text is fetched.
+        notes.writeOutVerses(commentId)
     }
 
     /**
@@ -202,7 +208,9 @@ class NoteActionRepository @Inject constructor(
     /** iOS `updateNoteCommentContentByID`. Blank text is ignored; an "Answered" marker has no text to edit. */
     suspend fun updateCommentContent(commentId: String, newContent: String) {
         if (SwiftText.trim(newContent).isEmpty()) return
+        val before = commentDao.getById(commentId)?.content.orEmpty()
         updateComment(commentId) { if (it.isAnsweredMarker) null else it.copy(content = newContent) }
+        notes.writeOutVerses(commentId, before)
     }
 
     /** iOS `setStarLevelForComment` (0 clears). */

@@ -120,7 +120,7 @@ object NoteBadges {
         NoteType.StudyNote -> "📚"
         NoteType.Prayer -> "🌿"
         NoteType.BibleVerse -> BIBLE_ICON
-        NoteType.SermonNote -> "📖"
+        NoteType.SermonNote, NoteType.OutlineSection -> "📖"
         NoteType.YouTubeVideo -> "▶️"
         NoteType.FlashCard -> "🗂️"
         NoteType.Starred -> "⭐"
@@ -132,7 +132,7 @@ object NoteBadges {
         NoteType.Note, NoteType.StudyNote, NoteType.Image -> NoteTint.Notes
         NoteType.Prayer -> NoteTint.Prayer
         NoteType.BibleVerse -> NoteTint.BibleVerse
-        NoteType.SermonNote -> NoteTint.Sermon
+        NoteType.SermonNote, NoteType.OutlineSection -> NoteTint.Sermon
         NoteType.YouTubeVideo -> NoteTint.Video
         NoteType.FlashCard -> NoteTint.Flash
         NoteType.Starred -> NoteTint.Starred
@@ -192,7 +192,7 @@ object NoteBadges {
                     ?: NoteBadgeTitle.Label(if (note.noteType == NoteType.StudyNote) NoteLabel.StudyNote else NoteLabel.QuickNote)
             }
             NoteType.PersonalGrowth -> NoteBadgeTitle.Label(NoteLabel.PersonalGrowth)
-            NoteType.SermonNote -> NoteBadgeTitle.Label(NoteLabel.SermonNote)
+            NoteType.SermonNote, NoteType.OutlineSection -> NoteBadgeTitle.Label(NoteLabel.SermonNote)
             NoteType.YouTubeVideo -> NoteBadgeTitle.Label(NoteLabel.YouTubeVideo)
             NoteType.Starred -> NoteBadgeTitle.Label(NoteLabel.Starred)
             NoteType.Image -> NoteBadgeTitle.Label(NoteLabel.Image)

@@ -334,7 +334,11 @@ class SermonRepositoryTest {
         val genesis1 = BookChapter(1, 1)
         sermons.saveNote(s.id, "v3 first", genesis1, chapterNote = false, zone = zone)
         clock.now = clock.now.plusSeconds(86_400)
+        // A second anchor of the same verse can still arrive from older data or another device; typing it no longer makes one.
+        val first = allNotes().single { it.noteType == NoteType.BibleVerse }
+        db.noteDao().upsert(first.copy(id = "secondDayAnchor", createdAt = clock.now))
         sermons.saveNote(s.id, "v3 second", genesis1, chapterNote = false, zone = zone)
+        assertEquals(2, allNotes().count { it.noteType == NoteType.BibleVerse })
         val second = allNotes().single { it.content == "Second" }
         actions.addComment(second.id, "reply", zone)
         suspend fun page() = containerNotes(db, db.noteDao().observeActive(), zone, listOf("KJV")).first()

@@ -696,6 +696,12 @@
     <string name="picture_no_text">No text found in the picture</string>
     <string name="picture_text_saved">Text saved as a new note</string>
 
+    <!-- Sermon outline sections -->
+    <string name="subtitle">Subtitle</string>
+    <string name="subtitle_add">Add Subtitle</string>
+    <string name="subtitle_edit">Edit Subtitle</string>
+    <string name="outline_found">Found %d sections. Create them?</string>
+
     <!-- Welcome pages -->
     <string name="welcome_intro_line">Write down what you\'re experiencing with Him.</string>
     <string name="welcome_verse_title">Easy way to add verses</string>

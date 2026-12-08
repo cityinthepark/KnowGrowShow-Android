@@ -614,7 +614,10 @@ private fun CommentLine(item: ThreadItem, actions: CommentActionsState, onAction
         if (item.isAnsweredMarker) {
             Text("🙌 " + stringResource(R.string.answered_today), style = textStyle(15, 1.5f, FontWeight.SemiBold), color = c.answeredInk, modifier = Modifier.testTag("answeredMarker"))
         } else {
-            Text(item.text, style = textStyle(15, 1.6f).withTransformGlow(item.id), color = c.neutral100, modifier = Modifier.padding(end = 10.dp).transformText(item.id))
+            CommentContent(
+                item.text, style = textStyle(15, 1.6f).withTransformGlow(item.id), color = c.neutral100,
+                modifier = Modifier.padding(end = 10.dp).transformText(item.id), showsVerseIcon = true,
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(clockTime(item.createdAt), style = textStyle(12), color = c.neutral90, maxLines = 1)

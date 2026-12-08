@@ -66,6 +66,15 @@ class NoteImageStore @Inject constructor(@ApplicationContext private val context
 
     fun exists(name: String): Boolean = file(name).isFile
 
+    /** Whether an image note has a photo on this phone that can be shown. Reads no pixels. */
+    fun hasImage(note: NoteEntity): Boolean = listOfNotNull(note.imagePath, note.thumbnailPath).filter { it.isNotEmpty() }.any {
+        val file = file(it)
+        if (!file.isFile) return@any false
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        bounds.outWidth > 0 && bounds.outHeight > 0
+    }
+
     /** Reads [uri] (camera or photo picker), saves both JPEGs, and returns them. Null when it cannot be read. */
     suspend fun import(uri: Uri): ImportedImage? = withContext(Dispatchers.IO) {
         val bitmap = try {

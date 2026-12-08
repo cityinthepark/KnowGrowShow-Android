@@ -675,6 +675,12 @@
     <string name="picture_no_text">圖片中沒有辨識到文字</string>
     <string name="picture_text_saved">文字已存為新筆記</string>
 
+    <!-- Sermon outline sections -->
+    <string name="subtitle">小標題</string>
+    <string name="subtitle_add">加小標題</string>
+    <string name="subtitle_edit">修改小標題</string>
+    <string name="outline_found">識別到 %d 段大綱，要產生嗎？</string>
+
     <!-- Welcome pages -->
     <string name="welcome_intro_line">寫下你與祂同行的當下。</string>
     <string name="welcome_verse_title">輕鬆添加經文</string>

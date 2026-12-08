@@ -1,5 +1,12 @@
 package com.stoneofhope.stoneofhope.ui.notes
 
+import com.stoneofhope.stoneofhope.data.bible.BibleVersions
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import com.stoneofhope.stoneofhope.ui.common.AllowLandscape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -170,18 +177,65 @@ private fun ReviewPageContent(page: ReviewPage) {
                 Modifier.fillMaxWidth()
                     .heightIn(min = if (hasThread) screen - 90.dp else screen)
                     .statusBarsPadding()
-                    .padding(start = ReviewDesign.sidePadding, end = ReviewDesign.trailingPadding, top = 12.dp, bottom = 12.dp),
+                    .padding(start = ReviewDesign.sidePadding, end = ReviewDesign.trailingPadding, top = 12.dp, bottom = if (page.section != null) 40.dp else 12.dp), // long sections end above the page dots
                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
                 Spacer(Modifier.height(ReviewDesign.controlSize))
-                Header(page)
-                // An anchor reads its verse text in every selected version with the Web's highlights (iOS `highlightedVerseText`).
-                val body = MarkedVerse(page.card.displayContent, page.card.bodyMarks)
-                MarkedText(body.annotated(), style = textStyle(26, 1.4f, FontWeight.SemiBold), color = Color.White, modifier = Modifier.testTag("reviewBody"))
+                val section = page.section
+                if (section != null) {
+                    SectionContent(section)
+                } else {
+                    Header(page)
+                    var viewing by remember(note.id) { mutableStateOf(false) }
+                    if (note.noteType == NoteType.Image) {
+                        NoteImage(note, maxHeight = screen * 0.6f, onClick = { viewing = true })
+                        if (viewing) NoteImageViewer(note) { viewing = false }
+                    }
+                    // An anchor reads its verse text in every selected version with the Web's highlights (iOS `highlightedVerseText`).
+                    // A photo without a caption leaves no empty line under it.
+                    if (note.noteType != NoteType.Image || page.card.displayContent.isNotBlank()) {
+                        val body = numberedAnchorText(page.card.verseBlocks, Color.White.copy(alpha = 0.65f))
+                            ?: MarkedVerse(page.card.displayContent, page.card.bodyMarks).annotated()
+                        MarkedText(body, style = textStyle(26, 1.4f, FontWeight.SemiBold), color = Color.White, modifier = Modifier.testTag("reviewBody"))
+                    }
+                }
                 if (note.noteType == NoteType.Prayer) page.verse?.let { LinkedVerseCard(it) }
                 Text(relativeTime(note.createdAt), style = textStyle(12, weight = FontWeight.SemiBold), color = Color.White.copy(alpha = 0.55f))
             }
             if (hasThread) Thread(page)
+        }
+    }
+}
+
+/** iOS `sectionContent`: the reference, the section's title, then each verse with what was written on it. */
+@Composable
+private fun SectionContent(section: ReviewSection) {
+    Text("${NoteBadges.BIBLE_ICON}  ${section.reference}", style = textStyle(15, weight = FontWeight.SemiBold), color = Color.White)
+    if (section.title.isNotEmpty()) {
+        Text(section.title, style = textStyle(22, weight = FontWeight.Bold), color = Color.White, modifier = Modifier.testTag("reviewSectionTitle"))
+    }
+    section.verses.forEach { verse ->
+        verse.rows.forEach { row -> VerseRow(row) }
+        verse.items.forEach { Box(Modifier.padding(start = 26.dp)) { ThreadCard(it) } }
+    }
+}
+
+/** iOS `VerseGroupRowView`: the verse's number, then its text in each selected version. */
+@Composable
+private fun VerseRow(row: ReviewVerseRow) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "${row.number}", style = textStyle(12, weight = FontWeight.Bold), color = Color.White.copy(alpha = 0.65f),
+            textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 18.dp).padding(top = 8.dp),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            row.blocks.forEach { (version, verse) ->
+                val text = buildAnnotatedString {
+                    appendMarked(verse.trimmed())
+                    if (row.blocks.size > 1) append(" [${BibleVersions.toDisplay(version)}]")
+                }
+                MarkedText(text, style = textStyle(26, 1.4f, FontWeight.SemiBold), color = Color.White)
+            }
         }
     }
 }
@@ -264,7 +318,7 @@ private fun ThreadCard(item: ThreadItem) {
         if (item.isAnsweredMarker) {
             Text("🙌 " + stringResource(R.string.answered_today), style = textStyle(16, weight = FontWeight.SemiBold), color = ReviewDesign.answered)
         } else {
-            Text(item.text, style = textStyle(18, 1.35f, FontWeight.Medium), color = Color.White.copy(alpha = 0.95f))
+            CommentContent(item.text, style = textStyle(18, 1.35f, FontWeight.Medium), color = Color.White.copy(alpha = 0.95f), showsVerseIcon = true)
         }
         Text(relativeTime(item.createdAt), style = textStyle(12, weight = FontWeight.SemiBold), color = Color.White.copy(alpha = 0.55f))
     }

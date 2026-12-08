@@ -16,7 +16,13 @@ enum class NoteType(val raw: String) {
 
     /** Created on web only; behaves exactly like [Note] (quick note) but keeps its raw value for sync. */
     StudyNote("studyNote"),
-    Image("image");
+    Image("image"),
+
+    /**
+     * One point of a sermon's outline: `content` is its subtitle, the anchor fields its verses. Shown above
+     * that sermon's verse group, never listed as a note of its own.
+     */
+    OutlineSection("outlineSection");
 
     val isQuickNoteType: Boolean get() = this == Note || this == StudyNote
 

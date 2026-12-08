@@ -188,7 +188,7 @@ private fun LiftedCard(item: ThreadItem) {
                 Text("🙌 " + stringResource(R.string.answered_today), style = textStyle(15, 1.6f, FontWeight.SemiBold), color = c.answeredInk)
             } else {
                 if (item.isAnswered) Text("🙌", style = textStyle(15))
-                Text(item.text, style = textStyle(15, 1.6f), color = c.neutral100)
+                CommentContent(item.text, style = textStyle(15, 1.6f), color = c.neutral100, showsVerseIcon = true)
             }
             FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(fullDateTime(item.createdAt), style = textStyle(12), color = c.neutral90, modifier = Modifier.align(Alignment.CenterVertically))

@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.ui.sermon
 
+import com.stoneofhope.stoneofhope.ui.notes.CommentContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +105,7 @@ class SermonReaderViewModel @Inject constructor(
 
     val state: StateFlow<ReaderState> = combine(db.sermonDao().observeById(sermonId), notes, comments, db.userVerseDao().observeAll()) { s, list, c, verses ->
         val versesById = verses.associateBy { it.id }
-        val blocks = list.filter { !NoteRelations.isHiddenFromTopLevel(it, list, zone) }.sortedBy { it.createdAt }.map { note ->
+        val blocks = list.filter { it.noteType != NoteType.OutlineSection && !NoteRelations.isHiddenFromTopLevel(it, list, zone) }.sortedBy { it.createdAt }.map { note ->
             val isAnchor = note.noteType == NoteType.BibleVerse
             // Reflections (anchors) and comments, oldest first, like the rest of the reader.
             val reflections = NoteRelations.reflections(note, list, zone).map { it.createdAt to it.content }
@@ -209,7 +210,7 @@ private fun ReaderBlockCard(block: ReaderBlock) {
                 Row(verticalAlignment = Alignment.Top) {
                     Box(Modifier.padding(top = 3.dp)) { Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c.neutral90, modifier = Modifier.size(14.dp)) }
                     Spacer(Modifier.width(6.dp))
-                    Text(line, style = textStyle(14, 1.4f), color = c.neutral100)
+                    CommentContent(line, style = textStyle(14, 1.4f), color = c.neutral100)
                 }
             }
         }

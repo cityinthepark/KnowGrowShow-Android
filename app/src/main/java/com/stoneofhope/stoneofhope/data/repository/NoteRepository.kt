@@ -5,6 +5,7 @@ import com.stoneofhope.stoneofhope.data.bible.BibleAnchor
 import com.stoneofhope.stoneofhope.data.bible.BibleAnchorKey
 import com.stoneofhope.stoneofhope.data.bible.BibleBookMatcher
 import com.stoneofhope.stoneofhope.data.bible.BibleBooks
+import com.stoneofhope.stoneofhope.data.bible.BibleFormatter
 import com.stoneofhope.stoneofhope.data.bible.BibleLanguage
 import com.stoneofhope.stoneofhope.data.bible.BibleLinkBucket
 import com.stoneofhope.stoneofhope.data.bible.BibleRefConfig
@@ -24,6 +25,7 @@ import com.stoneofhope.stoneofhope.data.local.entity.TagEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.model.NoteVerseAnchor
 import com.stoneofhope.stoneofhope.data.model.ObjectIds
+import com.stoneofhope.stoneofhope.data.sermon.SermonOutline
 import com.stoneofhope.stoneofhope.data.settings.BibleVersionPreferences
 import java.time.Clock
 import java.time.Instant
@@ -43,6 +45,8 @@ data class VerseReferenceSaveResult(
     val reflection: NoteEntity?,
     val didCreateAnchor: Boolean,
     val textMissing: Boolean = false,
+    /** Every anchor was already there, so nothing new shows up. */
+    val alreadyThere: Boolean = false,
 )
 
 /** What a note sheet save produced. */
@@ -192,8 +196,8 @@ class NoteRepository @Inject constructor(
     suspend fun saveVerseReflection(
         bookOrd: Int, chapterOrd: Int, verseStart: Int, verseEnd: Int, text: String, zone: ZoneId = ZoneId.systemDefault(),
     ): VerseReferenceSaveResult? {
-        val body = SwiftText.trim(text)
-        if (body.isEmpty()) return null
+        if (SwiftText.trim(text).isEmpty()) return null
+        val body = writingOutVerses(SwiftText.trim(text))
         val v = versions()
         val merged = mergedVerseContent(v.selected, bookOrd, chapterOrd, verseStart..verseEnd)
         val contents = if (merged.isEmpty()) emptyMap() else resolvedUserVerseContents(v.selected, bookOrd, chapterOrd, verseStart, verseEnd)
@@ -203,6 +207,8 @@ class NoteRepository @Inject constructor(
     private class VerseDetection(
         val bookOrd: Int, val chapter: Int, val start: Int, val end: Int,
         val suffix: String?, val userVerseContents: Map<String, Map<Int, String>>,
+        /** "3:16 For God … [KJV]" for each selected version. */
+        val mergedText: String,
     )
 
     /**
@@ -227,7 +233,52 @@ class NoteRepository @Inject constructor(
         val merged = mergedVerseContent(v.selected, parsed.bookOrd, parsed.chapter, start..end)
         val suffix = SwiftText.trim(trimmed.substring(match.range.last + 1))
         val contents = if (merged.isEmpty()) emptyMap() else resolvedUserVerseContents(v.selected, parsed.bookOrd, parsed.chapter, start, end)
-        return VerseDetection(parsed.bookOrd, parsed.chapter, start, end, suffix.ifEmpty { null }, contents)
+        return VerseDetection(parsed.bookOrd, parsed.chapter, start, end, suffix.ifEmpty { null }, contents, merged)
+    }
+
+    // MARK: - Verses written into comments (iOS writingOutVerses)
+
+    /**
+     * [text] with the verse written under each line that starts with a reference ("ps 62:2"), read the same
+     * way a typed note is. Lines of [old] are left alone, so an edit never adds a verse twice. A line whose
+     * text cannot be fetched stays as typed.
+     */
+    suspend fun writingOutVerses(text: String, old: String = ""): String {
+        val v = versions()
+        val kept = old.split("\n").toSet()
+        return text.split("\n").flatMap { line ->
+            val found = if (line in kept) null else detectExplicitVerseReference(line, v)
+            if (found == null || found.userVerseContents.isEmpty()) return@flatMap listOf(line)
+            // The fetched text already starts "91:1 …"; only the book's name goes in front.
+            val bookAndChapter = BibleFormatter.display(found.bookOrd, found.chapter, null, null, v.primary, showVersion = false).orEmpty()
+            listOfNotNull(bookAndChapter.dropLast(found.chapter.toString().length) + found.mergedText, found.suffix)
+        }.joinToString("\n")
+    }
+
+    /** [writingOutVerses] for a saved comment; one edited again while the verse was being fetched is left alone. */
+    suspend fun writeOutVerses(commentId: String, old: String = "") {
+        val typed = db.noteCommentDao().getById(commentId)?.content ?: return
+        val written = writingOutVerses(typed, old)
+        if (written == typed) return
+        db.withTransaction {
+            val comment = db.noteCommentDao().getById(commentId)?.takeIf { it.content == typed } ?: return@withTransaction
+            db.noteCommentDao().upsert(comment.copy(content = written, needsSync = true))
+            comment.noteId?.let { noteDao.getById(it) }?.let { noteDao.upsert(it.copy(needsSync = true, updatedAt = clock.instant())) }
+        }
+    }
+
+    // MARK: - Outline sections
+
+    private suspend fun outlineSections(sermonId: String): List<NoteEntity> =
+        noteDao.activeForSermon(sermonId).filter { it.noteType == NoteType.OutlineSection }
+
+    /** Renames the section a sermon's verse note belongs to; "" leaves it unnamed. */
+    suspend fun setSectionTitle(noteId: String, title: String) {
+        db.withTransaction {
+            val note = noteDao.getById(noteId)?.takeIf { it.noteType == NoteType.BibleVerse } ?: return@withTransaction
+            val section = SermonOutline.section(note, outlineSections(note.sermonId ?: return@withTransaction)) ?: return@withTransaction
+            noteDao.upsert(section.copy(content = SwiftText.trim(title), needsSync = true, updatedAt = clock.instant()))
+        }
     }
 
     /**
@@ -331,6 +382,8 @@ class NoteRepository @Inject constructor(
      * local calendar day) — reusing a soft-deleted one if there is one — then a new `.note` reflection
      * when [reflectionText] is not blank. Reflections are never de-duplicated and carry no tags.
      * Like iOS, anchors and reflections still get `refKey` and `chapterKey`.
+     * In a sermon, a reference it already has is not added again on another day, and a range inside an
+     * outline section is one anchor per verse.
      */
     suspend fun saveVerseReference(
         bookOrd: Int,
@@ -350,6 +403,12 @@ class NoteRepository @Inject constructor(
         val bucket = BibleLinkBucket.from(sermonId, resolvedYoutubeID)
         val refKey = BibleAnchorKey.verseRefKey(bookOrd, chapterOrd, verseStart, verseEnd)
         val reflectionBody = reflectionText?.let(SwiftText::trim)?.ifEmpty { null }
+        val inLiveSermon = sermonId != null && db.sermonDao().getById(sermonId)?.let { it.deletedAt == null } == true
+        if (inLiveSermon && verseEnd > verseStart &&
+            outlineSections(sermonId!!).any { SermonOutline.covers(it, bookOrd, chapterOrd, verseStart, verseEnd) }
+        ) {
+            return saveSermonVerses(bookOrd, chapterOrd, verseStart, verseEnd, versionAbbr, userVerseContents, reflectionBody, tagName, sermonId, zone, now)
+        }
 
         fun NoteEntity.withVerseFields() = copy(
             bookOrd = bookOrd, chapterOrd = chapterOrd, verseStart = verseStart, verseEnd = verseEnd,
@@ -361,7 +420,9 @@ class NoteRepository @Inject constructor(
 
             val candidates = noteDao.verseAnchorCandidates(NoteType.BibleVerse, bookOrd, chapterOrd, verseStart)
                 .filter { it.matchesAnchor(verseStart, verseEnd, versionAbbr, bucket) }
-            val existing = candidates.firstOrNull { !it.isSoftDeleted && it.createdAt.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate() }
+            val existing = candidates.firstOrNull {
+                !it.isSoftDeleted && (inLiveSermon || it.createdAt.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate())
+            }
             val restorable = candidates.firstOrNull { it.isSoftDeleted }
 
             var didCreate = false
@@ -391,8 +452,35 @@ class NoteRepository @Inject constructor(
                 withAnchorMetadata(note).also { noteDao.upsert(it) }
             }
             val textMissing = userVerseContents.values.none { m -> m.values.any { SwiftText.trim(it).isNotEmpty() } }
-            VerseReferenceSaveResult(anchor, reflection, didCreate, textMissing)
+            VerseReferenceSaveResult(anchor, reflection, didCreate, textMissing, alreadyThere = existing != null)
         }
+    }
+
+    /** A verse range of an outline section: one anchor per verse. Words written with the range are one note on the whole of it. */
+    private suspend fun saveSermonVerses(
+        bookOrd: Int, chapterOrd: Int, verseStart: Int, verseEnd: Int, versionAbbr: String?,
+        userVerseContents: Map<String, Map<Int, String>>, reflectionBody: String?, tagName: String?,
+        sermonId: String, zone: ZoneId, now: Instant,
+    ): VerseReferenceSaveResult? = db.withTransaction {
+        val saves = (verseStart..verseEnd).mapIndexedNotNull { index, verse ->
+            saveVerseReference(
+                bookOrd, chapterOrd, verse, verse, versionAbbr, userVerseContents, tagName = tagName,
+                sermonId = sermonId, zone = zone, now = now.plusMillis(index * 10L),
+            )
+        }
+        val first = saves.firstOrNull() ?: return@withTransaction null
+        val reflection = reflectionBody?.let { body ->
+            withAnchorMetadata(
+                NoteEntity(
+                    id = ObjectIds.newId(), noteType = NoteType.Note, content = body, createdAt = now, updatedAt = now, needsSync = true,
+                    bookOrd = bookOrd, chapterOrd = chapterOrd, verseStart = verseStart, verseEnd = verseEnd, versionAbbr = versionAbbr,
+                    refKey = BibleAnchorKey.verseRefKey(bookOrd, chapterOrd, verseStart, verseEnd), sermonId = sermonId,
+                ),
+            ).also { noteDao.upsert(it) }
+        }
+        VerseReferenceSaveResult(
+            first.anchor, reflection, saves.any { it.didCreateAnchor }, saves.all { it.textMissing }, saves.all { it.alreadyThere },
+        )
     }
 
     /**

@@ -15,8 +15,14 @@ import kotlinx.coroutines.flow.Flow
 // "Active" = not soft-deleted: `deletedAt IS NULL` (plus `isDeleted = 0` where the table has it),
 // matching iOS `RealmCloudSync.notSoftDeleted`.
 
+/** Sermon subtitles are not notes to list; only the queries by sermon, by id or by type return them. */
+private const val LISTABLE = "noteType != 'outlineSection'"
+
 @Dao
 interface NoteDao {
+    @Query("SELECT * FROM notes WHERE noteType = 'outlineSection' AND deletedAt IS NULL AND isDeleted = 0")
+    fun observeOutlineSections(): Flow<List<NoteEntity>>
+
     @Upsert suspend fun upsert(note: NoteEntity)
     @Upsert suspend fun upsertAll(notes: List<NoteEntity>)
 
@@ -38,7 +44,7 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id")
     fun observeById(id: String): Flow<NoteEntity?>
 
-    @Query("SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 ORDER BY createdAt DESC")
+    @Query("SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 AND $LISTABLE ORDER BY createdAt DESC")
     fun observeActive(): Flow<List<NoteEntity>>
 
     /**
@@ -47,7 +53,7 @@ interface NoteDao {
      * else in the table can't show up in the window, so it isn't read.
      */
     @Query(
-        "SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 AND (noteType = 'bibleVerse' " +
+        "SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 AND $LISTABLE AND (noteType = 'bibleVerse' " +
             "OR (createdAt >= :start AND createdAt < :end) " +
             "OR id IN (SELECT noteId FROM noteComments WHERE deletedAt IS NULL AND isDeleted = 0 " +
             "AND createdAt >= :start AND createdAt < :end)) ORDER BY createdAt DESC"
@@ -56,22 +62,22 @@ interface NoteDao {
 
     /** Active notes created in [start, end) — iOS day matching uses `createdAt`, never `updatedAt`. */
     @Query(
-        "SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 " +
+        "SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 AND $LISTABLE " +
             "AND createdAt >= :start AND createdAt < :end ORDER BY createdAt"
     )
     fun observeCreatedBetween(start: Instant, end: Instant): Flow<List<NoteEntity>>
 
-    @Query("SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 AND id IN (:ids)")
+    @Query("SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 AND $LISTABLE AND id IN (:ids)")
     fun observeByIds(ids: List<String>): Flow<List<NoteEntity>>
 
     /** iOS `getPinnedNotes()`: every pinned, non-deleted note, any date. */
-    @Query("SELECT * FROM notes WHERE isPinned = 1 AND deletedAt IS NULL AND isDeleted = 0")
+    @Query("SELECT * FROM notes WHERE isPinned = 1 AND deletedAt IS NULL AND isDeleted = 0 AND $LISTABLE")
     fun observePinned(): Flow<List<NoteEntity>>
 
     /** Active notes anchored anywhere in one chapter (the chapter page), oldest first. */
     @Query(
         "SELECT * FROM notes WHERE bookOrd = :bookOrd AND chapterOrd = :chapterOrd " +
-            "AND deletedAt IS NULL AND isDeleted = 0 ORDER BY createdAt"
+            "AND deletedAt IS NULL AND isDeleted = 0 AND $LISTABLE ORDER BY createdAt"
     )
     fun observeActiveInChapter(bookOrd: Int, chapterOrd: Int): Flow<List<NoteEntity>>
 
@@ -89,7 +95,7 @@ interface NoteDao {
     suspend fun activeForVideo(youtubeID: String): List<NoteEntity>
 
     @Query(
-        "SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 " +
+        "SELECT * FROM notes WHERE deletedAt IS NULL AND isDeleted = 0 AND $LISTABLE " +
             "AND tagIds LIKE '%\"' || :tagId || '\"%' ORDER BY createdAt DESC"
     )
     fun observeActiveWithTag(tagId: String): Flow<List<NoteEntity>>

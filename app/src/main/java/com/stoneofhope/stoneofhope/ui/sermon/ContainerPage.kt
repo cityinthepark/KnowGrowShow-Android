@@ -1,5 +1,10 @@
 package com.stoneofhope.stoneofhope.ui.sermon
 
+import com.stoneofhope.stoneofhope.ui.notes.SectionTitle
+import com.stoneofhope.stoneofhope.data.sermon.SermonOutline
+import com.stoneofhope.stoneofhope.data.model.NoteType
+import kotlinx.coroutines.flow.emptyFlow
+import androidx.compose.runtime.rememberUpdatedState
 import android.app.Activity
 import android.content.ContextWrapper
 import android.content.res.Configuration
@@ -157,8 +162,12 @@ internal fun containerNotes(db: AppDatabase, notes: Flow<List<NoteEntity>>, zone
         val marks = VerseMarks.byVerseId(markRows)
         val targets = mutableMapOf<String, NoteActionTarget>()
         fun commentsOf(noteId: String) = c.filter { it.noteId == noteId }.map { it.threadItem(tagNames) }
-        val cards = list.filter { !NoteRelations.isHiddenFromTopLevel(it, list, zone) }
+        val sections = list.filter { it.noteType == NoteType.OutlineSection }
+        val headings = SermonOutline.headings(sections, list.filter { it.noteType == NoteType.BibleVerse })
+        val topLevel = list.filter { it.noteType != NoteType.OutlineSection && !NoteRelations.isHiddenFromTopLevel(it, list, zone) }
             .sortedBy { it.createdAt }
+        // Only a sermon has sections; without any the order is by time alone.
+        val cards = SermonOutline.ordered(topLevel, sections)
             .map { note ->
                 val card = NoteCards.card(note, list, c, tagNames, sermonIds.toSet(), versesById, zone, marks, selectedVersions)
                 val own = commentsOf(note.id)
@@ -176,6 +185,7 @@ internal fun containerNotes(db: AppDatabase, notes: Flow<List<NoteEntity>>, zone
                     }
                 val ownCount = own.count { !it.isAnsweredMarker }
                 card.copy(
+                    sectionHeading = headings[note.id]?.content,
                     inline = NoteThread.inline(reflections, own),
                     thread = if (ownCount == 0) CompactSummary.Notes(reflections.size) else CompactSummary.Comments(ownCount + reflections.size),
                 )
@@ -208,6 +218,7 @@ object VideoFullScreenState {
 
 private const val FULL_SCREEN_BUTTONS_MILLIS = 5_000L
 private const val FULL_SCREEN_BANNER_MILLIS = 2_000L
+private const val EXISTING_VERSE_MILLIS = 600L
 
 /** iOS `verseTextUnavailable` (userInfo "offline"): why a just-saved verse has no text yet. */
 enum class VerseTextNotice { Offline, Unavailable }
@@ -242,6 +253,9 @@ fun ContainerPage(
     onAddImages: (List<Uri>) -> Unit,
     imageErrors: Flow<Unit>,
     snackbar: SnackbarHostState,
+    /** A verse typed again into a sermon: the page goes to its note and opens the comment sheet. */
+    existingVerse: Flow<String> = emptyFlow(),
+    onSectionTitle: (noteId: String, title: String) -> Unit = { _, _ -> },
     actions: @Composable () -> Unit,
     infoBar: @Composable () -> Unit,
 ) {
@@ -253,7 +267,8 @@ fun ContainerPage(
     val noteActions = rememberNoteActionsState()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    var lastCount by remember { mutableIntStateOf(-1) }
+    var knownIds by remember { mutableStateOf<Set<String>?>(null) }
+    val cards by rememberUpdatedState(notes.cards)
     val scriptSaved = stringResource(R.string.script_saved)
     val scriptNone = stringResource(R.string.script_none)
     val verseOffline = stringResource(R.string.verse_text_offline)
@@ -307,10 +322,24 @@ fun ContainerPage(
         }
     }
 
-    // iOS scrolls to the newest note after adding one.
-    LaunchedEffect(notes.cards.size) {
-        if (lastCount >= 0 && notes.cards.size > lastCount) listState.animateScrollToItem(notes.cards.size)
-        if (notes.loaded) lastCount = notes.cards.size
+    // iOS scrolls to what was just added. Outline sections sit above older notes, so it is not always at the bottom.
+    val ids = notes.cards.map { it.note.id }
+    LaunchedEffect(ids, notes.loaded) {
+        if (!notes.loaded) return@LaunchedEffect
+        val known = knownIds
+        knownIds = ids.toSet()
+        if (known == null) return@LaunchedEffect
+        val added = ids.indexOfFirst { it !in known }
+        if (added >= 0) listState.animateScrollToItem(added)
+    }
+    LaunchedEffect(existingVerse) {
+        existingVerse.collectLatest { id ->
+            val index = cards.indexOfFirst { it.note.id == id }
+            if (index < 0) return@collectLatest
+            listState.animateScrollToItem(index)
+            delay(EXISTING_VERSE_MILLIS)
+            noteActions.openSub(id, Sub.Comment)
+        }
     }
 
     Box(Modifier.fillMaxSize().background(c.pageBackground)) {
@@ -355,17 +384,23 @@ fun ContainerPage(
                 ) {
                     items(notes.cards, key = { it.note.id }) { card ->
                         VerseBackfillEffect(card, isOnline, onBackfillVerse)
+                        val onComment = { noteActions.openSub(card.note.id, Sub.Comment) }
                         if (card.isAnchor) {
-                            VerseAnchorCard(
-                                card, sectionDay, onOpen = null, onMenu = { noteActions.open(card.note.id) },
-                                onReflectionMenu = noteActions::open,
-                                onReflectionEdit = { noteActions.openSub(it, Sub.Edit) },
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                card.sectionHeading?.let { heading -> SectionTitle(card.note.id, heading) { onSectionTitle(card.note.id, it) } }
+                                VerseAnchorCard(
+                                    card, sectionDay, onOpen = null, onMenu = { noteActions.open(card.note.id) },
+                                    onReflectionMenu = noteActions::open,
+                                    onReflectionEdit = { noteActions.openSub(it, Sub.Edit) },
+                                    onComment = onComment,
+                                )
+                            }
                         } else {
                             NoteListCard(
                                 card = card, sectionDay = sectionDay, maxLines = Int.MAX_VALUE, verseExpanded = false, verseBlocks = emptyList(),
                                 onOpen = null, onMenu = { noteActions.open(card.note.id) },
                                 onToggleVerse = {},
+                                onComment = onComment,
                             )
                         }
                     }

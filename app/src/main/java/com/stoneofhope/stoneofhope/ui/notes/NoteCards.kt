@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.ui.notes
 
+import com.stoneofhope.stoneofhope.data.notes.CommentPart
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -96,6 +97,41 @@ fun numberedVerses(verse: ResolvedVerse, numberColor: Color): AnnotatedString {
     }
 }
 
+/**
+ * iOS `numberedHighlightedVerseText`: an anchor on a verse range, each verse numbered on its own line, one block
+ * per version. Null when no version shows more than one verse (the plain text is used then).
+ */
+fun numberedAnchorText(blocks: List<VerseVersionBlock>, numberColor: Color): AnnotatedString? {
+    fun shown(b: VerseVersionBlock) = b.resolved.verses.filter { it.second.isNotBlank() }
+    if (blocks.none { shown(it).size > 1 }) return null
+    return buildAnnotatedString {
+        blocks.forEachIndexed { i, block ->
+            if (i > 0) append("\n\n")
+            val verses = shown(block)
+            if (verses.size <= 1) {
+                append(block.resolved.combined.trimmed().annotated())
+            } else {
+                verses.forEachIndexed { j, (n, text) ->
+                    if (j > 0) append("\n")
+                    append(numberedVerse(n, block.resolved.verse(n, text), numberColor))
+                }
+            }
+            if (blocks.size > 1) append(" [" + BibleVersions.toDisplay(block.versionAbbr) + "]")
+        }
+    }
+}
+
+/** Opens the comment sheet from the row itself (sermon and video note pages). */
+@Composable
+private fun CommentButton(noteId: String, isAnchor: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(44.dp).testTag("noteComment_$noteId")) {
+        Icon(
+            Icons.Outlined.ChatBubbleOutline, stringResource(if (isAnchor) R.string.action_add_reflection else R.string.action_add_comment),
+            tint = AppTheme.colors.neutral90, modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
 /** "⋯" at 36 visual size inside a 44+ touch target. */
 @Composable
 private fun MoreButton(noteId: String, onClick: () -> Unit) {
@@ -129,13 +165,14 @@ fun NoteListCard(
     onOpen: (() -> Unit)?,
     onMenu: () -> Unit,
     onToggleVerse: () -> Unit,
+    onComment: (() -> Unit)? = null,
 ) {
     val c = AppTheme.colors
     val note = card.note
     val answered = note.noteType == NoteType.Prayer && note.isAnswered == true
     // Chip + verse pill + Answered leave no room on the title line: status icons move to the bottom row.
     val crowded = card.prayerRef != null && answered
-    val hasBottomRow = card.threadCount > 0 || card.tagNames.isNotEmpty() || crowded
+    val hasBottomRow = card.threadCount > 0 || card.tagNames.isNotEmpty() || crowded || onComment != null
     CardSurface(Modifier.testTag("noteRow_${note.id}").presetRow(note.id)) {
         Column(Modifier.tapOrMenu(onOpen, onMenu).padding(start = 16.dp, top = 12.dp, end = 6.dp, bottom = 6.dp)) {
             Row(Modifier.padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -181,6 +218,7 @@ fun NoteListCard(
                     card.tagNames.firstOrNull()?.let { TagPill(it, compact = true, ownerId = card.note.id) }
                     if (crowded) StatusIcons(note)
                     Spacer(Modifier.weight(1f))
+                    onComment?.let { CommentButton(note.id, card.isAnchor, it) }
                     MoreButton(note.id, onMenu)
                 }
             } else {
@@ -218,13 +256,16 @@ fun InlineThread(
 private fun ThreadLine(item: ThreadItem, modifier: Modifier = Modifier) {
     val c = AppTheme.colors
     Row(modifier.testTag("inlineComment_${item.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c.neutral90, modifier = Modifier.padding(top = 3.dp).size(14.dp))
+        Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c.neutral90, modifier = Modifier.padding(top = threadIconTop(item.text)).size(14.dp))
         Column(Modifier.weight(1f)) {
-            Text((if (item.isAnswered) "\uD83D\uDE4C " else "") + item.text, style = textStyle(15, 1.5f), color = c.neutral100)
+            CommentContent((if (item.isAnswered) "\uD83D\uDE4C " else "") + item.text, style = textStyle(15, 1.5f), color = c.neutral100)
             Text(relativeTime(item.createdAt), style = textStyle(11), color = c.neutral90)
         }
     }
 }
+
+/** The bubble sits level with the first line, which for a written-out verse is its reference chip. */
+private fun threadIconTop(text: String) = if (CommentPart.startsWithVerse(text)) 8.dp else 3.dp
 
 /**
  * A reflection under its anchor (iOS `VerseReflectionRow`): a note of its own, so a tap or "⋯" opens a
@@ -239,9 +280,9 @@ private fun ReflectionRow(item: ThreadItem, onMenu: () -> Unit, onEdit: () -> Un
             Modifier.fillMaxWidth().combinedClickable(onClick = onMenu, onLongClick = onEdit).testTag("inlineComment_${item.id}"),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c.neutral90, modifier = Modifier.padding(top = 3.dp).size(14.dp))
+            Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c.neutral90, modifier = Modifier.padding(top = threadIconTop(item.text)).size(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.text, style = textStyle(15, 1.5f), color = c.neutral100)
+                CommentContent(item.text, style = textStyle(15, 1.5f), color = c.neutral100)
                 Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(relativeTime(item.createdAt), style = textStyle(11), color = c.neutral90)
                     if (item.isPinned) Icon(Icons.Filled.PushPin, stringResource(R.string.tile_pinned), tint = c.pinnedTile.foreground, modifier = Modifier.size(13.dp))
@@ -306,6 +347,7 @@ fun VerseAnchorCard(
     onMenu: () -> Unit,
     onReflectionMenu: ((String) -> Unit)? = null,
     onReflectionEdit: (String) -> Unit = {},
+    onComment: (() -> Unit)? = null,
 ) {
     val c = AppTheme.colors
     val note = card.note
@@ -315,7 +357,8 @@ fun VerseAnchorCard(
                 ScriptureHeader(card.verseRef.orEmpty(), card.badge.source, cardTime(note.createdAt, sectionDay), note)
                 if (card.showsBody) {
                     MarkedText(
-                        MarkedVerse(card.displayContent, card.bodyMarks).annotated(),
+                        numberedAnchorText(card.verseBlocks, c.scriptureInk.copy(alpha = 0.7f))
+                            ?: MarkedVerse(card.displayContent, card.bodyMarks).annotated(),
                         style = textStyle(16, 1.6f, serif = true),
                         color = c.neutral100,
                         modifier = Modifier.padding(top = 6.dp).testTag("anchorVerse"),
@@ -332,6 +375,7 @@ fun VerseAnchorCard(
                 Text(threadLabel(isAnchor = true, count = card.threadCount), style = textStyle(12), color = c.neutral90)
                 card.tagNames.firstOrNull()?.let { TagPill(it, compact = true, ownerId = card.note.id) }
                 Spacer(Modifier.weight(1f))
+                onComment?.let { CommentButton(note.id, true, it) }
                 MoreButton(note.id, onMenu)
             }
         }

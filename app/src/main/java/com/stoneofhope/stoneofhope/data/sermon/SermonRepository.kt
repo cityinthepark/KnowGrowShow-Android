@@ -1,5 +1,9 @@
 package com.stoneofhope.stoneofhope.data.sermon
 
+import com.stoneofhope.stoneofhope.data.model.NoteType
+import com.stoneofhope.stoneofhope.data.local.entity.NoteEntity
+import com.stoneofhope.stoneofhope.data.bible.BibleReferenceValidator
+import com.stoneofhope.stoneofhope.data.bible.BibleReferenceParser
 import androidx.room.withTransaction
 import com.stoneofhope.stoneofhope.data.bible.BibleAnchorKey
 import com.stoneofhope.stoneofhope.data.bible.BibleLanguage
@@ -416,6 +420,49 @@ class SermonRepository @Inject constructor(
         zone: ZoneId = ZoneId.systemDefault(),
     ): NoteInputSaveResult? =
         notes.saveNoteFromContent(content, null, anchorChapter = anchorChapter, zone = zone, sermonId = sermonId, anchorPlainNote = chapterNote)
+
+    /**
+     * iOS `addOutline(_:toSermonId:)`: builds a sermon from a captured outline slide, a section per outline
+     * point and a note per verse. A sermon with no reference yet takes the one at the top of the slide.
+     */
+    suspend fun addOutline(sermonId: String, text: String, zone: ZoneId = ZoneId.systemDefault()) {
+        var sermon = sermonDao.getById(sermonId)?.takeIf { it.deletedAt == null } ?: return
+        if (sermon.bookOrd == null) {
+            val heading = text.split("\n").firstOrNull {
+                BibleReferenceParser.parseFlexible(BibleReferenceValidator.normalizePunctuation(it), languages()) != null
+            }
+            if (heading != null) {
+                sermon = SermonReferenceParser.applyTo(sermon, BibleReferenceValidator.normalizePunctuation(heading), languages())
+                if (sermon.isUserData) sermon = sermon.copy(needsSync = true)
+                sermonDao.upsert(sermon)
+                markRead(sermon, zone)
+            }
+        }
+        val bookOrd = sermon.bookOrd ?: return
+        val selected = bibleVersions.selectedVersions()
+        val start = clock.instant()
+        SermonOutline.items(text, languages()).forEachIndexed { index, item ->
+            val chapter = item.chapter ?: sermon.chapters.firstOrNull() ?: return@forEachIndexed
+            val now = start.plusSeconds(index.toLong())
+            val existing = db.noteDao().activeForSermon(sermonId).firstOrNull {
+                it.noteType == NoteType.OutlineSection && it.bookOrd == bookOrd && it.chapterOrd == chapter &&
+                    it.verseStart == item.verseStart && it.verseEnd == item.verseEnd
+            }
+            db.noteDao().upsert(
+                existing?.copy(content = item.title, needsSync = true, updatedAt = now) ?: NoteEntity(
+                    id = ObjectIds.newId(), noteType = NoteType.OutlineSection, content = item.title,
+                    bookOrd = bookOrd, chapterOrd = chapter, verseStart = item.verseStart, verseEnd = item.verseEnd,
+                    chapterKey = BibleAnchorKey.chapterKey(bookOrd, chapter), sermonId = sermonId,
+                    createdAt = now, updatedAt = now, needsSync = true,
+                ),
+            )
+            val contents = notes.resolvedUserVerseContents(selected, bookOrd, chapter, item.verseStart, item.verseEnd)
+            notes.saveVerseReference(
+                bookOrd, chapter, item.verseStart, item.verseEnd, BibleVersions.primary(selected), contents,
+                sermonId = sermonId, zone = zone, now = now,
+            )
+        }
+    }
 
     /** iOS `addOCRNoteIfNeeded(_:to: sermon)`: Script text, "vN" resolved against the sermon's chapter. */
     suspend fun saveScriptText(sermonId: String, text: String) {
