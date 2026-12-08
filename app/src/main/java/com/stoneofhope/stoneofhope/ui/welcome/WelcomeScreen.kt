@@ -2,8 +2,12 @@ package com.stoneofhope.stoneofhope.ui.welcome
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,10 +55,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.stoneofhope.stoneofhope.R
-import com.stoneofhope.stoneofhope.ui.help.DemoIconView
-import com.stoneofhope.stoneofhope.ui.help.DemoVideo
-import com.stoneofhope.stoneofhope.ui.help.DemoVideoView
-import com.stoneofhope.stoneofhope.ui.help.demoVideoClip
 import com.stoneofhope.stoneofhope.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
@@ -64,7 +64,7 @@ private object LegalUrls {
 }
 
 /**
- * First-launch carousel (iOS `WelcomeOnboardingView`): one page per demo clip, then the choice
+ * First-launch carousel (iOS `WelcomeOnboardingView`): an intro page, one page per animated demo, then the choice
  * between cross-device sync and this device only. Shown until a choice is made.
  */
 @Composable
@@ -72,7 +72,7 @@ fun WelcomeScreen(
     onContinueLocal: () -> Unit,
     onContinueRegister: () -> Unit,
 ) {
-    val finalPage = DemoVideo.welcome.size
+    val finalPage = WelcomeDemo.entries.size + 1 // the intro, then the demos
     val pagerState = rememberPagerState(pageCount = { finalPage + 1 })
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -88,8 +88,10 @@ fun WelcomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).testTag("welcomePager")) { page ->
-            if (page < finalPage) {
-                DemoPage(DemoVideo.welcome[page], isActive = pagerState.currentPage == page)
+            if (page == 0) {
+                IntroPage()
+            } else if (page < finalPage) {
+                DemoPage(WelcomeDemo.entries[page - 1], isActive = pagerState.currentPage == page)
             } else {
                 SyncChoicePage(
                     onContinueLocal = onContinueLocal,
@@ -118,34 +120,57 @@ fun WelcomeScreen(
     }
 }
 
-/** The clip and its caption together on one card. */
+/** What the app is, in one line. */
 @Composable
-private fun DemoPage(video: DemoVideo, isActive: Boolean) {
-    Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-        Card(Modifier.padding(16.dp), spacing = 18) {
-            val clip = demoVideoClip(video, full = false)
-            // The caption is measured first; the clip takes what is left.
-            Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
-                if (clip != null) {
-                    DemoVideoView(
-                        clip.file,
-                        Modifier.border(1.dp, AppTheme.colors.neutral50.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
-                        isActive = isActive,
-                        playOnce = true,
-                        uri = clip.uri,
-                    )
-                } else {
-                    DemoIconView(video, size = 56.dp)
-                }
-            }
+private fun IntroPage() {
+    // Top padding clears Skip.
+    Box(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 12.dp)) {
+        Column(
+            Modifier.fillMaxSize().background(AppTheme.colors.surface0, RoundedCornerShape(24.dp))
+                .verticalScroll(rememberScrollState()).padding(26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
+        ) {
+            Image(
+                painterResource(R.drawable.welcome_logo), contentDescription = null,
+                modifier = Modifier.size(112.dp).clip(RoundedCornerShape(26.dp)),
+            )
+            Text(
+                "Stone of Hope",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = AppTheme.colors.blue100,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                stringResource(R.string.welcome_intro_line),
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = FontFamily.Serif,
+                color = AppTheme.colors.neutral90,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** The animated demo and its caption together on one card. */
+@Composable
+private fun DemoPage(demo: WelcomeDemo, isActive: Boolean) {
+    Box(Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 12.dp)) {
+        Card(Modifier.fillMaxHeight().padding(16.dp), spacing = 18) {
+            // The caption is measured first; the demo takes what is left.
+            WelcomeDemoView(demo, isActive, Modifier.weight(1f).fillMaxWidth())
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Headline(stringResource(video.title))
-                Text(
-                    stringResource(video.description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppTheme.colors.neutral90,
-                    textAlign = TextAlign.Center,
-                )
+                Headline(stringResource(demo.title))
+                demo.subtitle?.let {
+                    Text(
+                        stringResource(it),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppTheme.colors.neutral90,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }

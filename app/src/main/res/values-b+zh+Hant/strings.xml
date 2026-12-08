@@ -674,4 +674,15 @@
     <string name="action_read_picture_text">辨識圖片中的文字</string>
     <string name="picture_no_text">圖片中沒有辨識到文字</string>
     <string name="picture_text_saved">文字已存為新筆記</string>
+
+    <!-- Welcome pages -->
+    <string name="welcome_intro_line">寫下你與祂同行的當下。</string>
+    <string name="welcome_verse_title">輕鬆添加經文</string>
+    <string name="welcome_verse_more">還有 3 種方法！見「功能說明」</string>
+    <string name="welcome_photo_title">拍張照片，提取文字</string>
+    <string name="welcome_sermons_title">往期講道，集中一處</string>
+    <string name="welcome_sample_chapter">馬太福音 5</string>
+    <string name="welcome_sample_verse_ref">馬太福音 5:1</string>
+    <string name="welcome_sample_verse">耶穌看見這許多的人，就上了山，既已坐下，門徒到他跟前來，</string>
+    <string name="welcome_sample_comment">要謙卑</string>
 </resources>

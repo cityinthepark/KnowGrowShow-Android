@@ -695,4 +695,15 @@
     <string name="action_read_picture_text">Read text from the picture</string>
     <string name="picture_no_text">No text found in the picture</string>
     <string name="picture_text_saved">Text saved as a new note</string>
+
+    <!-- Welcome pages -->
+    <string name="welcome_intro_line">Write down what you\'re experiencing with Him.</string>
+    <string name="welcome_verse_title">Easy way to add verses</string>
+    <string name="welcome_verse_more">3 more ways! Check Feature Guide</string>
+    <string name="welcome_photo_title">Take a photo to get its text</string>
+    <string name="welcome_sermons_title">Past sermons in one place</string>
+    <string name="welcome_sample_chapter">Matthew 5</string>
+    <string name="welcome_sample_verse_ref">Matthew 5:1</string>
+    <string name="welcome_sample_verse">And seeing the multitudes, he went up into a mountain: and when he was set, his disciples came unto him:</string>
+    <string name="welcome_sample_comment">Stay humble</string>
 </resources>
