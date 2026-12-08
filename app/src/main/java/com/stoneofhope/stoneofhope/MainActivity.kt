@@ -83,7 +83,6 @@ class MainActivity : ComponentActivity() {
                         TransformEffectController(
                             scope, reduceMotion = { animationsOff(context) },
                             onThump = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                            onSettled = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
                         )
                     }
                     val presetEffects = remember {

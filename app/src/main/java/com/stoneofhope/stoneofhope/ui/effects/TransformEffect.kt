@@ -5,8 +5,9 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.EaseInOut
-import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -52,8 +53,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * The "Transform" tag effect (iOS `TransformEffect`, web `transformEffect.ts`). Purely visual: the
- * note's text lifts with a violet glow, swells in one thump while a flash goes off and glowing
- * butterflies and little stars scatter out of it, holds a moment, then settles back.
+ * note's text lifts a little with a violet glow, pauses, then drives down past its place and comes back
+ * once; at the bottom a flash and a line of light go off and glowing butterflies and little stars
+ * scatter out of it.
  *
  * The text animates itself ([transformText], [withTransformGlow]); the flash, butterflies and stars
  * are drawn by [TransformEffectOverlay] above the whole app, where touches pass through.
@@ -63,17 +65,16 @@ class TransformEffectController(
     private val scope: CoroutineScope,
     private val reduceMotion: () -> Boolean,
     private val onThump: () -> Unit = {},
-    private val onSettled: () -> Unit = {},
 ) {
     /** The note or comment whose text is animating. */
     var activeId by mutableStateOf<String?>(null)
         private set
 
-    /** 0…1: the slow sideways expansion while the text glows up. */
+    /** 0…1: how much of its raised size the text has. */
     val lift = Animatable(0f)
 
-    /** 0…1: the thump's extra sideways expansion. */
-    val swell = Animatable(0f)
+    /** The text's rise (negative) and dip (positive), in dp. */
+    val offsetY = Animatable(0f)
 
     /** 0…1: how strongly the letters glow. */
     val glow = Animatable(0f)
@@ -133,34 +134,35 @@ class TransformEffectController(
     }
 
     private suspend fun run(id: String, hasText: Boolean, visible: Area) {
+        fun spec(seconds: Float, easing: Easing) = tween<Float>((seconds * 1000).toInt(), easing = easing)
         try {
             if (hasText) {
                 activeId = id
+                // Light on the way up, a short pause while the glow builds, then straight down past its place.
+                val rise = spec(TransformTiming.LIFT, CubicBezierEasing(0.25f, 0.8f, 0.3f, 1f))
                 coroutineScope {
-                    launch { lift.animateTo(1f, tween((TransformTiming.LIFT * 1000).toInt(), easing = CubicBezierEasing(0.25f, 0.8f, 0.3f, 1f))) }
-                    launch { glow.animateTo(0.5f, tween((TransformTiming.LIFT * 1000).toInt(), easing = CubicBezierEasing(0.25f, 0.8f, 0.3f, 1f))) }
+                    launch { lift.animateTo(1f, rise) }
+                    launch { offsetY.animateTo(-TransformTiming.LIFT_DP, rise) }
+                    launch { glow.animateTo(0.5f, rise) }
+                }
+                glow.animateTo(1f, spec(TransformTiming.HANG, EaseIn))
+                val fall = spec(TransformTiming.DROP, CubicBezierEasing(0.6f, 0f, 1f, 0.6f))
+                coroutineScope {
+                    launch { lift.animateTo(0f, fall) }
+                    launch { offsetY.animateTo(TransformTiming.DIP_DP, fall) }
                 }
             }
-            // The thump: the burst goes off with it.
+            // The bottom of the drop: the burst goes off with it.
             onThump()
             active = Active(TransformBurstPlanner.plan(visible), SystemClock.uptimeMillis())
             if (hasText) {
-                coroutineScope {
-                    launch { swell.animateTo(1f, tween((TransformTiming.THUMP * 1000).toInt(), easing = EaseOut)) }
-                    launch { glow.animateTo(1f, tween((TransformTiming.THUMP * 1000).toInt(), easing = EaseOut)) }
-                }
-                delay((TransformTiming.HOLD * 1000).toLong())
-                coroutineScope {
-                    val settle = tween<Float>((TransformTiming.SETTLE * 1000).toInt(), easing = EaseInOut)
-                    launch { lift.animateTo(0f, settle) }
-                    launch { swell.animateTo(0f, settle) }
-                    launch { glow.animateTo(0f, settle) }
-                }
-                onSettled()
+                // Back to rest in one move, without overshooting.
+                offsetY.animateTo(0f, spec(TransformTiming.RETURN, CubicBezierEasing(0.25f, 0.8f, 0.35f, 1f)))
+                glow.animateTo(0f, spec(TransformTiming.COOL, EaseInOut))
             }
         } finally {
             withContext(NonCancellable) {
-                lift.snapTo(0f); swell.snapTo(0f); glow.snapTo(0f)
+                lift.snapTo(0f); offsetY.snapTo(0f); glow.snapTo(0f)
             }
             activeId = null
             running = false
@@ -179,8 +181,8 @@ fun animationsOff(context: Context): Boolean =
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
 /**
- * Marks this view as the text of note or comment [id]: the effect lifts it (sideways only, like iOS)
- * and finds where to release the butterflies.
+ * Marks this view as the text of note or comment [id]: the effect lifts and drops it and finds where
+ * to release the butterflies.
  */
 @Composable
 fun Modifier.transformText(id: String?): Modifier {
@@ -191,7 +193,12 @@ fun Modifier.transformText(id: String?): Modifier {
     return this
         .onGloballyPositioned { fx.registerText(id, token, it.boundsInWindow()) }
         .graphicsLayer {
-            if (fx.activeId == id) scaleX = 1f + 0.03f * fx.lift.value + 0.05f * fx.swell.value
+            if (fx.activeId == id) {
+                val scale = 1f + TransformTiming.SWELL * fx.lift.value
+                scaleX = scale
+                scaleY = scale
+                translationY = fx.offsetY.value * density
+            }
         }
 }
 
@@ -247,6 +254,7 @@ fun TransformEffectOverlay(fx: TransformEffectController) {
 
 private fun DrawScope.drawBurst(burst: TransformBurst, time: Float) {
     drawFlash(burst, time)
+    drawShockLine(burst, time)
     burst.trailStars.forEach { s ->
         val t = (time - s.delay) / s.duration
         if (t in 0f..1f) drawSparkle(s.position(t), s.size, Color(s.color), s.scale(t), s.rotation(t), s.opacity(t))
@@ -280,6 +288,24 @@ private fun DrawScope.drawFlash(burst: TransformBurst, time: Float) {
         ),
         radius = radius,
         center = c,
+    )
+}
+
+/** The sound of the landing, seen: a thin line of light spreading out under the text. */
+private fun DrawScope.drawShockLine(burst: TransformBurst, time: Float) {
+    val t = time / TransformTiming.SHOCK
+    if (t !in 0f..1f) return
+    val eased = 1f - (1f - t) * (1f - t)
+    val width = burst.visible.width * (0.4f + 1.1f * eased)
+    val left = burst.center.x - width / 2f
+    drawOval(
+        brush = Brush.horizontalGradient(
+            listOf(Violet.copy(alpha = 0f), Violet.copy(alpha = 0.9f * (1f - eased)), Violet.copy(alpha = 0f)),
+            startX = left,
+            endX = left + width,
+        ),
+        topLeft = Offset(left, burst.visible.bottom + TransformTiming.DIP_DP),
+        size = androidx.compose.ui.geometry.Size(width, 3f),
     )
 }
 

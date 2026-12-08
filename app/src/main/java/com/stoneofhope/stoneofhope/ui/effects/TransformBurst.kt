@@ -39,10 +39,25 @@ data class Area(val left: Float, val top: Float, val right: Float, val bottom: F
 
 /** iOS `TransformEffect` timings, in seconds. */
 object TransformTiming {
-    const val LIFT = 0.8f
-    const val THUMP = 0.24f
-    const val HOLD = 0.3f
-    const val SETTLE = 1.0f
+    const val LIFT = 0.6f
+
+    /** The pause at the top; long enough to read as a pause, short enough not to feel stuck. */
+    const val HANG = 0.18f
+    const val DROP = 0.13f
+    const val RETURN = 0.36f
+
+    /** The glow cooling once the text is back. */
+    const val COOL = 0.8f
+
+    /** How far the text rises, and how far below its place the drop drives it, in dp. */
+    const val LIFT_DP = 10f
+    const val DIP_DP = 6f
+
+    /** How much bigger the text is while raised. */
+    const val SWELL = 0.025f
+
+    /** The line of light spreading under the text as it hits. */
+    const val SHOCK = 0.45f
 
     /** The flash's own length. */
     const val FLASH = 0.52f
