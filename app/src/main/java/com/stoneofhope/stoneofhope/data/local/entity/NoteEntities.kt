@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.data.local.entity
 
+import com.stoneofhope.stoneofhope.data.bible.VerseList
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -31,6 +32,11 @@ data class NoteEntity(
     val chapterOrd: Int? = null,
     val verseStart: Int? = null,
     val verseEnd: Int? = null,
+    /**
+     * All verse numbers of [chapterOrd] when the note covers non-contiguous verses (`[1, 7, 8]`); wire field
+     * `verses`. Null for one contiguous passage. [verseStart]/[verseEnd] then hold the first run.
+     */
+    val verses: List<Int>? = null,
     val versionAbbr: String? = null,
     val refKey: String? = null,
     val chapterKey: String? = null,
@@ -60,6 +66,15 @@ data class NoteEntity(
 ) : SyncedRow<NoteEntity> {
     override fun withSyncState(needsSync: Boolean, lastSyncedAt: Instant?) =
         copy(needsSync = needsSync, lastSyncedAt = lastSyncedAt)
+
+    /** Every verse of the note: [verses] when present, else [verseStart]..[verseEnd]. Empty without a verse. */
+    val verseList: List<Int>
+        get() {
+            if (!verses.isNullOrEmpty()) return VerseList.normalize(verses)
+            val start = verseStart ?: return emptyList()
+            val end = verseEnd ?: start
+            return (minOf(start, end)..maxOf(start, end)).toList()
+        }
 }
 
 /** Port of iOS `NoteComment`. `note: Note?` becomes the [noteId] FK (wire field `noteId`). */
@@ -81,6 +96,8 @@ data class NoteCommentEntity(
     val chapterOrd: Int? = null,
     val verseStart: Int? = null,
     val verseEnd: Int? = null,
+    /** Copied from the parent note ([NoteEntity.verses]) so chapter-note grouping matches the verse anchor. */
+    val verses: List<Int>? = null,
     val versionAbbr: String? = null,
     val refKey: String? = null,
     val chapterKey: String? = null,

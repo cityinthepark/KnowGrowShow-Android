@@ -14,6 +14,7 @@ import com.stoneofhope.stoneofhope.data.bible.BibleReferenceValidator
 import com.stoneofhope.stoneofhope.data.bible.BibleVersions
 import com.stoneofhope.stoneofhope.data.bible.BookChapter
 import com.stoneofhope.stoneofhope.data.bible.ResolvedBibleRef
+import com.stoneofhope.stoneofhope.data.bible.VerseList
 import com.stoneofhope.stoneofhope.data.bible.SwiftText
 import com.stoneofhope.stoneofhope.data.bible.VerseShortcutDetector
 import com.stoneofhope.stoneofhope.data.bible.text.BibleVerseReader
@@ -125,7 +126,7 @@ class NoteRepository @Inject constructor(
 
         detectExplicitVerseReference(trimmedContent, v)?.let { det ->
             val result = saveVerseReference(
-                det.bookOrd, det.chapter, det.start, det.end, v.primary, det.userVerseContents,
+                det.bookOrd, det.chapter, det.start, det.end, v.primary, det.userVerseContents, verses = det.verses,
                 reflectionText = det.suffix, tagName = tagName, sermonId = sermonId, youtubeID = youtubeID, zone = zone,
             )
             return result?.let(NoteInputSaveResult::Verse)
@@ -195,18 +196,21 @@ class NoteRepository @Inject constructor(
      */
     suspend fun saveVerseReflection(
         bookOrd: Int, chapterOrd: Int, verseStart: Int, verseEnd: Int, text: String, zone: ZoneId = ZoneId.systemDefault(),
+        verses: List<Int>? = null,
     ): VerseReferenceSaveResult? {
         if (SwiftText.trim(text).isEmpty()) return null
         val body = writingOutVerses(SwiftText.trim(text))
         val v = versions()
-        val merged = mergedVerseContent(v.selected, bookOrd, chapterOrd, verseStart..verseEnd)
-        val contents = if (merged.isEmpty()) emptyMap() else resolvedUserVerseContents(v.selected, bookOrd, chapterOrd, verseStart, verseEnd)
-        return saveVerseReference(bookOrd, chapterOrd, verseStart, verseEnd, v.primary, contents, reflectionText = body, zone = zone)
+        val merged = mergedVerseContent(v.selected, bookOrd, chapterOrd, verseStart..verseEnd, verses)
+        val contents = if (merged.isEmpty()) emptyMap() else resolvedUserVerseContents(v.selected, bookOrd, chapterOrd, verseStart, verseEnd, verses = verses)
+        return saveVerseReference(bookOrd, chapterOrd, verseStart, verseEnd, v.primary, contents, reflectionText = body, zone = zone, verses = verses)
     }
 
     private class VerseDetection(
         val bookOrd: Int, val chapter: Int, val start: Int, val end: Int,
         val suffix: String?, val userVerseContents: Map<String, Map<Int, String>>,
+        /** Non-contiguous verses ("Ps37:1,7-8"); [start]/[end] are then the first run. */
+        val verses: List<Int>? = null,
         /** "3:16 For God … [KJV]" for each selected version. */
         val mergedText: String,
     )
@@ -228,12 +232,18 @@ class NoteRepository @Inject constructor(
         if (BibleBookMatcher.bookOrd(prefix, v.languages) != parsed.bookOrd) return null
 
         val end = parsed.endVerse ?: start
-        if (!BibleReferenceParser.isWithinCanon(parsed.bookOrd, parsed.chapter, start, end)) return null
+        val verses = parsed.verses
+        val withinCanon = if (verses != null) {
+            BibleReferenceParser.isWithinCanon(parsed.bookOrd, parsed.chapter, verses)
+        } else {
+            BibleReferenceParser.isWithinCanon(parsed.bookOrd, parsed.chapter, start, end)
+        }
+        if (!withinCanon) return null
 
-        val merged = mergedVerseContent(v.selected, parsed.bookOrd, parsed.chapter, start..end)
+        val merged = mergedVerseContent(v.selected, parsed.bookOrd, parsed.chapter, start..end, verses)
         val suffix = SwiftText.trim(trimmed.substring(match.range.last + 1))
-        val contents = if (merged.isEmpty()) emptyMap() else resolvedUserVerseContents(v.selected, parsed.bookOrd, parsed.chapter, start, end)
-        return VerseDetection(parsed.bookOrd, parsed.chapter, start, end, suffix.ifEmpty { null }, contents, merged)
+        val contents = if (merged.isEmpty()) emptyMap() else resolvedUserVerseContents(v.selected, parsed.bookOrd, parsed.chapter, start, end, verses = verses)
+        return VerseDetection(parsed.bookOrd, parsed.chapter, start, end, suffix.ifEmpty { null }, contents, verses, merged)
     }
 
     // MARK: - Verses written into comments (iOS writingOutVerses)
@@ -303,10 +313,14 @@ class NoteRepository @Inject constructor(
         val resolved = BibleReferenceValidator.validate(refText, BibleRefConfig.FlashCard, v.languages).resolved ?: return null
         val start = resolved.verseStart ?: return null
         val end = resolved.verseEnd ?: start
-        val merged = mergedVerseContent(v.selected, resolved.bookOrd, resolved.chapter, start..end)
-        val contents = if (merged.isEmpty()) emptyMap() else resolvedUserVerseContents(v.selected, resolved.bookOrd, resolved.chapter, start, end)
+        val merged = mergedVerseContent(v.selected, resolved.bookOrd, resolved.chapter, start..end, resolved.verses)
+        val contents = if (merged.isEmpty()) {
+            emptyMap()
+        } else {
+            resolvedUserVerseContents(v.selected, resolved.bookOrd, resolved.chapter, start, end, verses = resolved.verses)
+        }
         return saveVerseReference(
-            resolved.bookOrd, resolved.chapter, start, end, v.primary, contents,
+            resolved.bookOrd, resolved.chapter, start, end, v.primary, contents, verses = resolved.verses,
             reflectionText = commentText, tagName = tagName, sermonId = sermonId, youtubeID = youtubeID, zone = zone,
         )
     }
@@ -328,8 +342,10 @@ class NoteRepository @Inject constructor(
      * A prayer written on a chapter page's verse. iOS formats the verse as text and parses it again
      * (`savePrayerNote(_:bibleRefText:)`); the verse is known here, so it is stored directly.
      */
-    suspend fun savePrayerOnVerses(content: String, bookOrd: Int, chapterOrd: Int, verseStart: Int, verseEnd: Int): NoteEntity? =
-        savePrayer(content, tagName = null, ResolvedBibleRef(bookOrd, chapterOrd, verseStart, verseEnd), versions())
+    suspend fun savePrayerOnVerses(
+        content: String, bookOrd: Int, chapterOrd: Int, verseStart: Int, verseEnd: Int, verses: List<Int>? = null,
+    ): NoteEntity? =
+        savePrayer(content, tagName = null, ResolvedBibleRef(bookOrd, chapterOrd, verseStart, verseEnd, verses = verses), versions())
 
     private suspend fun savePrayer(content: String, tagName: String?, ref: ResolvedBibleRef?, v: Versions): NoteEntity? {
         val text = SwiftText.trim(content)
@@ -342,7 +358,7 @@ class NoteRepository @Inject constructor(
         val start = ref?.verseStart
         if (ref != null && start != null) {
             note = note.copy(
-                bookOrd = ref.bookOrd, chapterOrd = ref.chapter, verseStart = start, verseEnd = ref.verseEnd ?: start,
+                bookOrd = ref.bookOrd, chapterOrd = ref.chapter, verseStart = start, verseEnd = ref.verseEnd ?: start, verses = ref.verses,
                 refKey = ref.refKey, versionAbbr = v.primary,
             )
         }
@@ -369,10 +385,10 @@ class NoteRepository @Inject constructor(
         }
         val noteVersion = note.versionAbbr?.let(SwiftText::trim).orEmpty()
         val contents = resolvedUserVerseContents(
-            v.selected, bookOrd, chapterOrd, start, end, extraVersions = listOfNotNull(noteVersion.ifEmpty { null }),
+            v.selected, bookOrd, chapterOrd, start, end, extraVersions = listOfNotNull(noteVersion.ifEmpty { null }), verses = note.verses,
         )
         val now = clock.instant()
-        db.withTransaction { persistUserVerses(bookOrd, chapterOrd, start, end, contents, now) }
+        db.withTransaction { persistUserVerses(bookOrd, chapterOrd, start, end, contents, now, note.verses) }
     }
 
     // MARK: - Unified verse write (iOS saveVerseReference)
@@ -398,13 +414,19 @@ class NoteRepository @Inject constructor(
         youtubeID: String? = null,
         zone: ZoneId = ZoneId.systemDefault(),
         now: Instant = clock.instant(),
+        /** Several non-contiguous verses of the chapter (`[1, 7, 8]`); [verseStart]/[verseEnd] are then the first run. */
+        verses: List<Int>? = null,
     ): VerseReferenceSaveResult? {
+        // Only a list with a gap is stored; one contiguous passage is identical to today's data.
+        val verseList = verses?.let(VerseList::normalize)?.takeIf(VerseList::isMultiRun)
+        val verseStart = verseList?.let { VerseList.legacyStartEnd(it).first } ?: verseStart
+        val verseEnd = verseList?.let { VerseList.legacyStartEnd(it).second } ?: verseEnd
         val resolvedYoutubeID = youtubeID?.let(SwiftText::trim)?.ifEmpty { null }
         val bucket = BibleLinkBucket.from(sermonId, resolvedYoutubeID)
         val refKey = BibleAnchorKey.verseRefKey(bookOrd, chapterOrd, verseStart, verseEnd)
         val reflectionBody = reflectionText?.let(SwiftText::trim)?.ifEmpty { null }
         val inLiveSermon = sermonId != null && db.sermonDao().getById(sermonId)?.let { it.deletedAt == null } == true
-        if (inLiveSermon && verseEnd > verseStart &&
+        if (inLiveSermon && verseList == null && verseEnd > verseStart &&
             outlineSections(sermonId!!).any { SermonOutline.covers(it, bookOrd, chapterOrd, verseStart, verseEnd) }
         ) {
             return saveSermonVerses(bookOrd, chapterOrd, verseStart, verseEnd, versionAbbr, userVerseContents, reflectionBody, tagName, sermonId, zone, now)
@@ -412,14 +434,14 @@ class NoteRepository @Inject constructor(
 
         fun NoteEntity.withVerseFields() = copy(
             bookOrd = bookOrd, chapterOrd = chapterOrd, verseStart = verseStart, verseEnd = verseEnd,
-            versionAbbr = versionAbbr, refKey = refKey,
+            verses = verseList, versionAbbr = versionAbbr, refKey = refKey,
         )
 
         return db.withTransaction {
-            persistUserVerses(bookOrd, chapterOrd, verseStart, verseEnd, userVerseContents, now)
+            persistUserVerses(bookOrd, chapterOrd, verseStart, verseEnd, userVerseContents, now, verseList)
 
             val candidates = noteDao.verseAnchorCandidates(NoteType.BibleVerse, bookOrd, chapterOrd, verseStart)
-                .filter { it.matchesAnchor(verseStart, verseEnd, versionAbbr, bucket) }
+                .filter { it.matchesAnchor(verseStart, verseEnd, verseList, versionAbbr, bucket) }
             val existing = candidates.firstOrNull {
                 !it.isSoftDeleted && (inLiveSermon || it.createdAt.atZone(zone).toLocalDate() == now.atZone(zone).toLocalDate())
             }
@@ -487,8 +509,12 @@ class NoteRepository @Inject constructor(
      * iOS `findVerseAnchor` filters. iOS compares `verseEnd` exactly, so an anchor whose `verseEnd` is
      * unset (Web / older data) never matches and is duplicated; Android reads unset as `verseStart`.
      */
-    private fun NoteEntity.matchesAnchor(verseStart: Int, verseEnd: Int, versionAbbr: String?, bucket: BibleLinkBucket): Boolean =
+    private fun NoteEntity.matchesAnchor(
+        verseStart: Int, verseEnd: Int, verses: List<Int>?, versionAbbr: String?, bucket: BibleLinkBucket,
+    ): Boolean =
         (this.verseEnd ?: this.verseStart) == verseEnd && this.verseStart == verseStart &&
+            // Same verse = same chapter and identical verse list; "1, 7-8" never merges with "1" or "1-8".
+            verseList == (verses ?: (verseStart..verseEnd).toList()) &&
             normalizedVersion(this.versionAbbr) == normalizedVersion(versionAbbr) &&
             BibleLinkBucket.from(this) == bucket
 
@@ -510,11 +536,11 @@ class NoteRepository @Inject constructor(
     /** iOS `persistUserVerses`: versions with no text at all get no rows. */
     private suspend fun persistUserVerses(
         bookOrd: Int, chapterOrd: Int, verseStart: Int, verseEnd: Int,
-        contentsByVersion: Map<String, Map<Int, String>>, now: Instant,
+        contentsByVersion: Map<String, Map<Int, String>>, now: Instant, verses: List<Int>? = null,
     ) {
         for ((versionAbbr, contents) in contentsByVersion) {
             if (contents.values.none { SwiftText.trim(it).isNotEmpty() }) continue
-            userVerses.getOrCreateAll(BibleAnchor(bookOrd, chapterOrd, verseStart, verseEnd, versionAbbr), contents, now)
+            userVerses.getOrCreateAll(BibleAnchor(bookOrd, chapterOrd, verseStart, verseEnd, versionAbbr, verses), contents, now)
         }
     }
 
@@ -526,19 +552,22 @@ class NoteRepository @Inject constructor(
      */
     suspend fun resolvedUserVerseContents(
         selected: List<String>, bookOrd: Int, chapterOrd: Int, verseStart: Int, verseEnd: Int,
-        extraVersions: List<String> = emptyList(),
+        extraVersions: List<String> = emptyList(), verses: List<Int>? = null,
     ): Map<String, Map<Int, String>> {
-        val range = minOf(verseStart, verseEnd)..maxOf(verseStart, verseEnd)
+        val wanted = verses?.let(VerseList::normalize) ?: (minOf(verseStart, verseEnd)..maxOf(verseStart, verseEnd)).toList()
         val versions = selected.toMutableList()
         for (extra in extraVersions.map(SwiftText::trim)) if (extra.isNotEmpty() && extra !in versions) versions += extra
         val byVersion = LinkedHashMap<String, Map<Int, String>>()
         for (version in versions) {
-            val map = userVerses.frozenContents(version, bookOrd, chapterOrd, range).toMutableMap()
-            val missing = range.filter { it !in map }
+            val map = userVerses.frozenContents(version, bookOrd, chapterOrd, wanted).toMutableMap()
+            val missing = wanted.filter { it !in map }
             if (missing.isNotEmpty()) {
-                val fetched = verseReader.resolve(version, bookOrd, chapterOrd, missing.min()..missing.max())
-                    .lines.filter { it.content.isNotEmpty() }.associate { it.verseOrd to it.content }
-                for (verse in missing) fetched[verse]?.let { map[verse] = it }
+                // One read per contiguous run, so the verses between the runs are never fetched.
+                for (run in VerseList.runs(missing)) {
+                    val fetched = verseReader.resolve(version, bookOrd, chapterOrd, run)
+                        .lines.filter { it.content.isNotEmpty() }.associate { it.verseOrd to it.content }
+                    for (verse in run) fetched[verse]?.let { map[verse] = it }
+                }
             }
             byVersion[version] = map
         }
@@ -559,11 +588,17 @@ class NoteRepository @Inject constructor(
     }
 
     /** Merged text across the selected versions, `"<block> [KJV]"` each; "" when no version has text. */
-    private suspend fun mergedVerseContent(selected: List<String>, bookOrd: Int, chapter: Int, range: IntRange): String {
+    private suspend fun mergedVerseContent(
+        selected: List<String>, bookOrd: Int, chapter: Int, range: IntRange, verses: List<Int>? = null,
+    ): String {
         val merged = StringBuilder()
+        // Non-adjacent segments are read separately and joined with an ellipsis.
+        val ranges = if (verses != null) VerseList.runs(verses) else listOf(range)
         for (version in selected) {
-            val r = verseReader.resolve(version, bookOrd, chapter, range)
-            if (!r.isEmpty) merged.append(r.mergedText).append(" [").append(BibleVersions.toDisplay(version)).append("]\n\n")
+            val parts = ranges.map { verseReader.resolve(version, bookOrd, chapter, it) }.filterNot { it.isEmpty }
+            if (parts.isNotEmpty()) {
+                merged.append(parts.joinToString(" … ") { it.mergedText }).append(" [").append(BibleVersions.toDisplay(version)).append("]\n\n")
+            }
         }
         return SwiftText.trim(merged.toString())
     }

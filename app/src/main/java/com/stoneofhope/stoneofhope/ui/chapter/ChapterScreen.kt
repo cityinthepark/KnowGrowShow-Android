@@ -320,7 +320,7 @@ private fun NotesPage(
                 DatedNoteCard(card, onOpen = { onOpenNote(card.note.id) }, onMenu = { onMenu(card.note.id) })
             }
         }
-        items(state.verses, key = { "verse_${it.verse.verseStart}_${it.verse.verseEnd}" }) { group ->
+        items(state.verses, key = { "verse_${it.verse.verseStart}_${it.verse.verseEnd}_${it.verse.verses.orEmpty().joinToString(",")}" }) { group ->
             group.textSourceId?.let { id -> LaunchedEffect(id) { onEnsureVerses(id) } }
             VerseGroupCard(group, onOpen = { onOpenVerse(group.verse) })
         }

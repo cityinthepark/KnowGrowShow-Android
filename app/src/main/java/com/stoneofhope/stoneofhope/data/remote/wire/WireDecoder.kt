@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.data.remote.wire
 
+import com.stoneofhope.stoneofhope.data.bible.VerseList
 import com.stoneofhope.stoneofhope.data.local.entity.BookProgressEntity
 import com.stoneofhope.stoneofhope.data.local.entity.ChapterLogEntity
 import com.stoneofhope.stoneofhope.data.local.entity.FlashCardEntity
@@ -190,6 +191,7 @@ object WireDecoder {
                 chapterOrd = data.int("chapterOrd"),
                 verseStart = data.int("verseStart"),
                 verseEnd = data.int("verseEnd"),
+                verses = data.intList("verses")?.let(VerseList::normalize)?.takeIf { it.isNotEmpty() },
                 versionAbbr = data.string("versionAbbr"),
                 refKey = data.string("refKey"),
                 chapterKey = data.string("chapterKey"),
@@ -247,6 +249,7 @@ object WireDecoder {
                 chapterOrd = data.int("chapterOrd"),
                 verseStart = data.int("verseStart"),
                 verseEnd = data.int("verseEnd"),
+                verses = data.intList("verses")?.let(VerseList::normalize)?.takeIf { it.isNotEmpty() },
                 versionAbbr = data.string("versionAbbr"),
                 refKey = data.string("refKey"),
                 chapterKey = data.string("chapterKey"),

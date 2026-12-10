@@ -66,7 +66,27 @@ class MigrationTest {
         try {
             assertEquals("Faith", db.tagDao().getById("6a166ac5f315e27a81e5b126")?.name)
             assertTrue(db.onlineChurchDao().active().isEmpty())
-            assertEquals(2, db.openHelper.readableDatabase.version)
+            assertEquals(3, db.openHelper.readableDatabase.version)
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun from2AddsNoteVersesAndKeepsNotes() = runBlocking {
+        createFromSchema(2) { db ->
+            db.execSQL(
+                "INSERT INTO notes (id, noteType, content, bookOrd, chapterOrd, verseStart, verseEnd, createdAt, updatedAt, starLevel, tagIds, isDeleted, needsSync) " +
+                    "VALUES ('6a166ac5f315e27a81e5b127', 'bibleVerse', '·', 19, 37, 1, 3, 1, 1, 0, '[]', 0, 0)",
+            )
+        }
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
+        try {
+            val note = db.noteDao().getById("6a166ac5f315e27a81e5b127")!!
+            assertEquals(listOf(1, 2, 3), note.verseList)
+            assertEquals(null, note.verses)
+            assertEquals(3, db.openHelper.readableDatabase.version)
         } finally {
             db.close()
             context.deleteDatabase(name)

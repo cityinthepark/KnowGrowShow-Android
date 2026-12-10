@@ -5,7 +5,15 @@ import com.stoneofhope.stoneofhope.data.bible.SwiftText.SPACE
 import com.stoneofhope.stoneofhope.data.bible.SwiftText.WORD
 
 /** iOS `parseFlexible` result. */
-data class ParsedBibleRef(val bookOrd: Int, val chapter: Int, val startVerse: Int?, val endVerse: Int?)
+data class ParsedBibleRef(
+    val bookOrd: Int,
+    val chapter: Int,
+    /** First contiguous run only when [verses] is set. */
+    val startVerse: Int?,
+    val endVerse: Int?,
+    /** Non-contiguous verses of the chapter ("Ps37:1,7-8" → `[1, 7, 8]`), else null. */
+    val verses: List<Int>? = null,
+)
 
 /**
  * iOS `BibleReferenceHelper`: the stricter parser behind the note-body shortcut ("1Th 4:13 grateful"),
@@ -13,8 +21,12 @@ data class ParsedBibleRef(val bookOrd: Int, val chapter: Int, val startVerse: In
  */
 object BibleReferenceParser {
 
-    /** iOS regex `\d+:\d+(-\d+)?`: the first chapter:verse[-verse] anywhere in the text. */
-    internal val chapterVersePattern = Regex("$DIGIT+:$DIGIT+(?:-$DIGIT+)?")
+    /**
+     * iOS regex `\d+:\d+(-\d+)?`: the first chapter:verse[-verse] anywhere in the text, plus more verses of the
+     * same chapter written straight after a comma ("37:1,7-8"). In running text the comma list takes no space,
+     * so "John 3:16, 17 people" stays one verse; the reference field accepts spaces ([BibleReferenceValidator]).
+     */
+    internal val chapterVersePattern = Regex("$DIGIT+:$DIGIT+(?:-$DIGIT+)?(?:,$DIGIT+(?:-$DIGIT+)?)*")
 
     /** iOS `parseFlexible`: "Book c:v[-v]" (book before the numbers) or "c:v[-v] Book". */
     fun parseFlexible(content: String, languages: List<BibleLanguage> = emptyList()): ParsedBibleRef? {
@@ -28,11 +40,24 @@ object BibleReferenceParser {
         val parts = chapterVerse.split(":")
         if (parts.size != 2) return null
         val chapter = SwiftText.asciiInt(parts[0]) ?: return null
-        val verseParts = parts[1].split("-")
-        val start = SwiftText.asciiInt(verseParts[0]) ?: return null
-        val end = if (verseParts.size > 1) SwiftText.asciiInt(verseParts[1]) else null
+        val segments = parts[1].split(",")
+        val first = segments[0].split("-")
+        val start = SwiftText.asciiInt(first[0]) ?: return null
+        val end = if (first.size > 1) SwiftText.asciiInt(first[1]) else null
         val bookOrd = BibleBookMatcher.bookOrd(normalizeBookNameToken(bookPart), languages) ?: return null
-        return ParsedBibleRef(bookOrd, chapter, start, end)
+        if (segments.size == 1) return ParsedBibleRef(bookOrd, chapter, start, end)
+
+        val verses = mutableListOf<Int>()
+        for (segment in segments) {
+            val ends = segment.split("-")
+            val lo = SwiftText.asciiInt(ends[0]) ?: return null
+            val hi = if (ends.size > 1) (SwiftText.asciiInt(ends[1]) ?: return null) else lo
+            if (hi < lo) return null
+            verses += lo..hi
+        }
+        val list = VerseList.normalize(verses)
+        val (s, e) = VerseList.legacyStartEnd(list)
+        return ParsedBibleRef(bookOrd, chapter, s, if (e == s) null else e, list.takeIf { VerseList.isMultiRun(it) })
     }
 
     private val trailingChapterPattern = Regex("$SPACE+$DIGIT+(?::$DIGIT+(?:-$DIGIT+)?)?$")
@@ -56,6 +81,11 @@ object BibleReferenceParser {
     }
 
     /** iOS `isWithinCanon`: the chapter and every verse of `min...max` exist in that book. */
+    fun isWithinCanon(bookOrd: Int, chapter: Int, verses: List<Int>): Boolean {
+        val book = BibleBooks.book(bookOrd) ?: return false
+        return book.isValidChapter(chapter) && verses.isNotEmpty() && verses.all { book.isValidVerse(it, chapter) }
+    }
+
     fun isWithinCanon(bookOrd: Int, chapter: Int, startVerse: Int, endVerse: Int?): Boolean {
         val book = BibleBooks.book(bookOrd) ?: return false
         if (!book.isValidChapter(chapter)) return false

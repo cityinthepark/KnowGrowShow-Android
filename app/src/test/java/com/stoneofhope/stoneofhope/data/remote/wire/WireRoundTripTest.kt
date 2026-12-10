@@ -62,6 +62,22 @@ class WireRoundTripTest {
     }
 
     @Test
+    fun noteVersesRoundTripAsAnIntArray() {
+        val note = NoteEntity(
+            id = "64a0000000000000000000ac", noteType = NoteType.BibleVerse, content = "·",
+            bookOrd = 19, chapterOrd = 37, verseStart = 1, verseEnd = 1, verses = listOf(1, 7, 8), versionAbbr = "KJV",
+            createdAt = t0, updatedAt = t1, needsSync = true,
+        )
+        val doc = pushed(WireEncoder.note(note, uid, NoteBodyCodec.encrypt(note.content, key), zone))
+        assertEquals(listOf(1L, 7L, 8L), (doc["verses"] as List<*>).map { (it as Number).toLong() })
+        assertEquals(1L, (doc["verseEnd"] as Number).toLong())
+        val pulled = row(WireDecoder.note(note.id, doc, existing = null, noteKey = key, now = pulledAt))
+        assertEquals(listOf(1, 7, 8), pulled.verses)
+        // A note from an older client has no `verses`: the list is built from verseStart..verseEnd.
+        assertEquals(listOf(3, 4, 5), NoteEntity(id = "x", verseStart = 3, verseEnd = 5, createdAt = t0, updatedAt = t0).verseList)
+    }
+
+    @Test
     fun pushOverLegacyV5DocumentStripsPlaintextAndOngoing() {
         val id = "64a0000000000000000000ab"
         server.put(

@@ -263,7 +263,7 @@ private fun NoteCard(
                         if (viewing) NoteImageViewer(note, onDismiss = { viewing = false })
                     }
                     paragraphs(card.displayContent).forEach {
-                        Text(it, style = textStyle(17, 1.6f).withTransformGlow(note.id), color = c.neutral100, modifier = Modifier.transformText(note.id).testTag("noteBody"))
+                        Text(it.richAnnotated(), style = textStyle(17, 1.6f).withTransformGlow(note.id), color = c.neutral100, modifier = Modifier.transformText(note.id).testTag("noteBody"))
                     }
                 }
             }

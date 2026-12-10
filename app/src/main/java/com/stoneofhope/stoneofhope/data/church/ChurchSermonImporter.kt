@@ -14,6 +14,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.builtins.ListSerializer
 
 /** What one import run did. */
@@ -118,6 +119,38 @@ class ChurchSermonImporter(
     /** iOS `importUpdates`: files from the saved version on; everything when there is none. */
     suspend fun importUpdates(churchKey: String, zone: ZoneId = ZoneId.systemDefault()): ChurchImportResult =
         run(churchKey, zone) { lastImportedVersion(churchKey) }
+
+    /** Everything the first time, then only what is new: what linking a church and the automatic runs use. */
+    suspend fun importNow(churchKey: String, zone: ZoneId = ZoneId.systemDefault()): ChurchImportResult =
+        if (hasImported(churchKey)) importUpdates(churchKey, zone) else importAll(churchKey, zone)
+
+    private val autoImportMutex = Mutex()
+
+    /**
+     * New sermons of every linked church, with no button: at launch and when the app comes back. At
+     * most once per [minimumInterval]; a run that could not connect does not count, so the next return
+     * to the app tries again. Returns whether it ran.
+     */
+    suspend fun autoImportUpdates(
+        nowMillis: Long = System.currentTimeMillis(),
+        minimumInterval: Long = 6 * 3_600_000L,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Boolean {
+        if (!autoImportMutex.tryLock()) return false
+        try {
+            val last = prefs.getLong(AUTO_IMPORT_KEY, 0L)
+            if (last in 1..nowMillis && nowMillis - last < minimumInterval) return false
+            var unreachable = false
+            // A church linked on another device has no sermons here yet: `importNow` gets them all.
+            for (row in churches.followed()) {
+                if (importNow(row.churchKey, zone) == ChurchImportResult.Unreachable) unreachable = true
+            }
+            if (!unreachable) prefs.edit { putLong(AUTO_IMPORT_KEY, nowMillis) }
+            return true
+        } finally {
+            autoImportMutex.unlock()
+        }
+    }
 
     private suspend fun run(churchKey: String, zone: ZoneId, since: () -> String?): ChurchImportResult {
         val base = profiles.profile(churchKey)?.importBaseURL ?: return ChurchImportResult.NotImportable
@@ -245,6 +278,7 @@ class ChurchSermonImporter(
     private fun nonEmpty(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() }
 
     companion object {
+        const val AUTO_IMPORT_KEY = "churchAutoImportAt"
         fun versionKey(churchKey: String) = "sermonsLastImported_$churchKey"
     }
 }

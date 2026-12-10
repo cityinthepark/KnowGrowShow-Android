@@ -7,24 +7,35 @@ import com.stoneofhope.stoneofhope.data.local.entity.NoteEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.model.isChapterNote
 import com.stoneofhope.stoneofhope.data.model.isVerseReflection
+import com.stoneofhope.stoneofhope.data.bible.VerseList
 import com.stoneofhope.stoneofhope.data.notes.isAnsweredMarker
 
 /**
  * iOS `ChapterNoteAnchor` (verse case): one verse range of a chapter. The version is left out on
  * purpose — the chapter page groups by verse, not by translation.
  */
-data class ChapterVerse(val bookOrd: Int, val chapterOrd: Int, val verseStart: Int, val verseEnd: Int) {
+data class ChapterVerse(
+    val bookOrd: Int,
+    val chapterOrd: Int,
+    val verseStart: Int,
+    val verseEnd: Int,
+    /** Non-contiguous verses (`[1, 7, 8]`); null for one contiguous range. Part of the identity: "1, 7-8" is not "1". */
+    val verses: List<Int>? = null,
+) {
     val chapter: BookChapter get() = BookChapter(bookOrd, chapterOrd)
 
     /** "Genesis 2:1" / "創世記 2:1-3": book names follow [versionAbbr]'s language, like iOS `refLabel(versionAbbr:)`. */
     fun refLabel(versionAbbr: String?): String =
-        BibleFormatter.display(bookOrd, chapterOrd, verseStart, verseEnd, versionAbbr, showVersion = false).orEmpty()
+        BibleFormatter.display(bookOrd, chapterOrd, verseStart, verseEnd, versionAbbr, showVersion = false, verses = verses).orEmpty()
 
     companion object {
         /** iOS `ChapterNoteAnchor.from(_ note:)`; an unset `verseEnd` reads as `verseStart` (IOS_ISSUES F3). */
         fun of(note: NoteEntity): ChapterVerse? {
             val start = note.verseStart ?: return null
-            return ChapterVerse(note.bookOrd ?: return null, note.chapterOrd ?: return null, start, note.verseEnd ?: start)
+            return ChapterVerse(
+                note.bookOrd ?: return null, note.chapterOrd ?: return null, start, note.verseEnd ?: start,
+                note.verses?.takeIf(VerseList::isMultiRun)?.let(VerseList::normalize),
+            )
         }
     }
 }

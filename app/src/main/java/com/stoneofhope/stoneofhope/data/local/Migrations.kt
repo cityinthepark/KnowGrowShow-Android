@@ -16,5 +16,13 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_1_2)
+    /** 3: `notes.verses` and `noteComments.verses` — several non-contiguous verses of one chapter (JSON int array, null = one passage). */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `notes` ADD COLUMN `verses` TEXT")
+            db.execSQL("ALTER TABLE `noteComments` ADD COLUMN `verses` TEXT")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

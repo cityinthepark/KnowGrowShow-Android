@@ -42,8 +42,15 @@ object BibleFormatter {
         versionAbbr: String?,
         showVersion: Boolean = true,
         language: BibleLanguage = language(versionAbbr),
+        /** Several non-contiguous verses of the chapter; when it has more than one run it replaces start/end. */
+        verses: List<Int>? = null,
     ): String? {
         val name = BibleBooks.book(bookOrd)?.fullName(language) ?: return null
+        if (verses != null && VerseList.isMultiRun(verses)) {
+            val sb = StringBuilder("$name $chapterOrd:${VerseList.format(verses)}")
+            if (showVersion && !versionAbbr.isNullOrEmpty()) sb.append(" (").append(versionAbbr.uppercase()).append(")")
+            return sb.toString()
+        }
         val start = verseStart ?: return "$name $chapterOrd"
         val sb = StringBuilder("$name $chapterOrd:$start")
         val end = verseEnd ?: start

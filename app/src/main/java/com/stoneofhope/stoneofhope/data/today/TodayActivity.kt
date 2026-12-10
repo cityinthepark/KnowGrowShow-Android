@@ -25,7 +25,7 @@ data class TodayActivity(
 
     enum class TileKind { Pinned, Starred, QuickNote, StudyNote, Bible, Prayer, AnsweredPrayer, Image }
 
-    /** A chapter that counts as read that day: marked read ([isLogged]), or one the user wrote a note on. */
+    /** A chapter read that day: it has a reading log for the day ([isLogged] is always true now). */
     data class ChapterRead(val bookOrd: Int, val chapter: Int, val isLogged: Boolean)
 
     data class Tile(val kind: TileKind, val count: Int)
@@ -42,27 +42,13 @@ data class TodayActivity(
 object TodayActivityBuilder {
 
     /**
-     * iOS `chaptersWithNotes(on:)`: marked read, plus chapters of the Bible verse notes and chapter notes written
-     * that day. A prayer or quick note that merely refers to a verse doesn't count as reading its chapter (iOS
-     * counts those too, and the Reading Log then disagrees with the card: IOS_ISSUES P1). Neither does anything
-     * written in a sermon: its verses are mostly cross-references, and the sermon's own chapters are logged
-     * when the sermon is saved.
+     * Only chapters with a reading log for the day: the reading button, or a sermon saved with a reference the
+     * user typed. Writing notes, verse notes, comments or prayers never adds a chapter here (iOS dropped
+     * `chaptersWithNotes` for this).
      */
-    internal fun chaptersReadOn(logs: List<ChapterLogEntity>, notesThatDay: List<NoteEntity>): List<TodayActivity.ChapterRead> {
-        val logged = logs.map { TodayActivity.ChapterRead(it.bookOrd, it.chapter, isLogged = true) }
-        val seen = logged.map { it.bookOrd to it.chapter }.toSet()
-        val noted = notesThatDay
-            .filter { it.sermonId == null && (it.noteType == NoteType.BibleVerse || it.isChapterNote) }
-            .mapNotNull { n ->
-                val book = n.bookOrd ?: return@mapNotNull null
-                val chapter = n.chapterOrd?.takeIf { it > 0 } ?: return@mapNotNull null
-                book to chapter
-            }
-            .distinct()
-            .filter { it !in seen }
-            .map { TodayActivity.ChapterRead(it.first, it.second, isLogged = false) }
-        return (logged + noted).sortedWith(compareBy({ it.bookOrd }, { it.chapter }))
-    }
+    internal fun chaptersReadOn(logs: List<ChapterLogEntity>): List<TodayActivity.ChapterRead> =
+        logs.map { TodayActivity.ChapterRead(it.bookOrd, it.chapter, isLogged = true) }
+            .sortedWith(compareBy({ it.bookOrd }, { it.chapter }))
 
     /**
      * @param createdThatDay active notes whose `createdAt` falls on the day
@@ -119,7 +105,7 @@ object TodayActivityBuilder {
 
         return TodayActivity(
             tiles = tiles,
-            chaptersRead = chaptersReadOn(chaptersRead, createdThatDay),
+            chaptersRead = chaptersReadOn(chaptersRead),
             sermons = sermons
                 .sortedWith(compareBy({ it.createdAt }, { it.title }))
                 .map { s -> TodayActivity.SermonRow(s, sermonNotes.count { it.sermonId == s.id && it.noteType != NoteType.OutlineSection }, names(s.tagIds)) },

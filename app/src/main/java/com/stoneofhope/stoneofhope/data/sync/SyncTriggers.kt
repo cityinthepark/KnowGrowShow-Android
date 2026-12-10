@@ -41,6 +41,7 @@ class SyncTriggers @Inject constructor(
     private val db: AppDatabase,
     private val clock: Clock,
     private val sessionGuard: com.stoneofhope.stoneofhope.data.account.SessionGuard,
+    private val churchImporter: com.stoneofhope.stoneofhope.data.church.ChurchSermonImporter,
 ) {
     private var started = false
     private var coldStart = true
@@ -55,6 +56,16 @@ class SyncTriggers @Inject constructor(
             override fun onStart(owner: LifecycleOwner) {
                 val full = coldStart
                 coldStart = false
+                // New sermons of the linked churches come in by themselves (limited to once per six hours).
+                scope.launch {
+                    try {
+                        churchImporter.autoImportUpdates()
+                    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("SyncTriggers", "church auto import failed", e)
+                    }
+                }
                 scope.launch {
                     // Local and account-independent: a pinned note logs each day the app is opened.
                     db.withTransaction { ops.refreshTodayLedgerForPinnedNotes(clock.instant(), ZoneId.systemDefault()) }

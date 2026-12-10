@@ -303,4 +303,57 @@ class BibleReferenceValidatorTest {
             }
         }
     }
+
+    // Several verses of one chapter
+
+    @Test fun commaListOfVersesOfOneChapter() {
+        for (input in listOf("Ps37:1,7-8", "Ps37:1，7-8", "Ps 37:1, 7-8", "Ps37:1，7－8", "Ps37:1,7–8")) {
+            val r = resolved(input)
+            assertEquals(input, listOf(1, 7, 8), r.verses)
+            assertEquals(input, 37, r.chapter)
+            assertEquals(1, r.verseStart)
+            assertNull(r.verseEnd)
+            assertEquals("VS:19:37:1-1", r.refKey)
+            assertEquals("Psalms 37:1, 7-8", r.displayText())
+        }
+    }
+
+    @Test fun listFirstRunIsLegacyStartEnd() {
+        val r = resolved("Ps37:1-3,7")
+        assertEquals(listOf(1, 2, 3, 7), r.verses)
+        assertEquals(1, r.verseStart)
+        assertEquals(3, r.verseEnd)
+        assertEquals("VS:19:37:1-3", r.refKey)
+    }
+
+    @Test fun adjacentListCollapsesToOneRange() {
+        val r = resolved("Ps37:1,2")
+        assertNull(r.verses)
+        assertEquals(1, r.verseStart)
+        assertEquals(2, r.verseEnd)
+    }
+
+    @Test fun unorderedAndDuplicateVersesAreNormalised() = assertEquals(listOf(1, 7, 8), resolved("Ps37:8,1,7").verses)
+
+    @Test fun unfinishedListIsIgnoredWhileTyping() {
+        assertEquals(1, resolved("Ps37:1,").verseStart)
+        assertNull(resolved("Ps37:1,").verses)
+        assertEquals(listOf(1, 7), resolved("Ps37:1,7,8-").verses)
+    }
+
+    @Test fun anotherChapterInTheListIsInvalid() {
+        assertEquals(Invalid(BibleRefProblem.InvalidVerseList), validate("Ps37:1, 38:2"))
+        assertEquals(Invalid(BibleRefProblem.InvalidVerseList), validate("Ps37:1, abc"))
+    }
+
+    @Test fun listVerseBeyondChapterAndReversedRange() {
+        assertTrue((validate("Ps37:1,999") as Invalid).problem is BibleRefProblem.VerseOutOfRange)
+        assertEquals(Invalid(BibleRefProblem.ReversedVerseRange), validate("Ps37:1,8-7"))
+    }
+
+    @Test fun sermonKeepsCommaAsChapterList() {
+        val r = resolved("Genesis 3, 5:1-3", BibleRefConfig.Sermon)
+        assertNull(r.verses)
+        assertEquals(listOf(5), r.extraChapters)
+    }
 }

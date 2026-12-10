@@ -50,7 +50,7 @@ class UserVerseManager @Inject constructor(private val dao: UserVerseDao) {
     }
 
     /** iOS `frozenContents`: non-blank pool content for a range; blank rows are left out so they refetch. */
-    suspend fun frozenContents(versionAbbr: String, bookOrd: Int, chapterOrd: Int, verseRange: IntRange): Map<Int, String> =
+    suspend fun frozenContents(versionAbbr: String, bookOrd: Int, chapterOrd: Int, verseRange: Iterable<Int>): Map<Int, String> =
         verseRange.mapNotNull { v ->
             userVerse(versionAbbr, bookOrd, chapterOrd, v)?.content?.takeIf { SwiftText.trim(it).isNotEmpty() }?.let { v to it }
         }.toMap()

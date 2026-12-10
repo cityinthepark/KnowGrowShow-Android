@@ -210,7 +210,7 @@ class SermonOutlineTest {
     }
 
     @Test fun versesQuotedInASermonDoNotCountAsChaptersRead() {
-        assertTrue(TodayActivityBuilder.chaptersReadOn(emptyList(), listOf(note("v", NoteType.BibleVerse, verse = 1))).isEmpty())
+        assertTrue(TodayActivityBuilder.chaptersReadOn(emptyList()).isEmpty())
     }
 
     @Test fun writingOutVersesLeavesOtherLinesAndOldLinesAlone() = runTest {

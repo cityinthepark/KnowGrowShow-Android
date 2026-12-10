@@ -79,6 +79,7 @@ class ChapterVerseViewModel @Inject constructor(
         checkNotNull(savedState[ChapterViewModel.ARG_CHAPTER_ORD]),
         checkNotNull(savedState[ARG_VERSE_START]),
         checkNotNull(savedState[ARG_VERSE_END]),
+        savedState.get<String>(ARG_VERSES)?.split(",")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.isNotEmpty() },
     )
 
     private val zone: ZoneId get() = ZoneId.systemDefault()
@@ -111,8 +112,8 @@ class ChapterVerseViewModel @Inject constructor(
     fun send(text: String, mode: VerseEntryMode) {
         viewModelScope.launch {
             when (mode) {
-                VerseEntryMode.Reflection -> notes.saveVerseReflection(verse.bookOrd, verse.chapterOrd, verse.verseStart, verse.verseEnd, text, zone)
-                VerseEntryMode.Prayer -> notes.savePrayerOnVerses(text, verse.bookOrd, verse.chapterOrd, verse.verseStart, verse.verseEnd)
+                VerseEntryMode.Reflection -> notes.saveVerseReflection(verse.bookOrd, verse.chapterOrd, verse.verseStart, verse.verseEnd, text, zone, verse.verses)
+                VerseEntryMode.Prayer -> notes.savePrayerOnVerses(text, verse.bookOrd, verse.chapterOrd, verse.verseStart, verse.verseEnd, verse.verses)
             }
         }
     }
@@ -132,5 +133,6 @@ class ChapterVerseViewModel @Inject constructor(
     companion object {
         const val ARG_VERSE_START = "verseStart"
         const val ARG_VERSE_END = "verseEnd"
+        const val ARG_VERSES = "verses"
     }
 }

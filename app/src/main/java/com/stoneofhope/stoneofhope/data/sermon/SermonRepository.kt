@@ -165,9 +165,8 @@ class SermonRepository @Inject constructor(
                 }
                 if (updated != existing) sermonDao.upsert(updated.copy(needsSync = true))
             }
-            refOverride?.let { applyBibleReference(existing.id, it) }
+            refOverride?.let { applyBibleReference(existing.id, it, zone) }
             val final = sermonDao.getById(existing.id) ?: updated
-            markRead(final, zone)
             upsertVideoIndex(final)
             return SermonCreateResult.Existing(existing.id)
         }
@@ -186,7 +185,8 @@ class SermonRepository @Inject constructor(
             }
             sermonDao.upsert(sermon)
         }
-        markRead(sermon, zone)
+        // Only a reference the user typed or chose marks chapters read; one guessed from the video title does not.
+        if (refOverride != null) markRead(sermon, zone)
         upsertVideoIndex(sermon)
         return SermonCreateResult.Created(sermon.id)
     }
@@ -195,11 +195,13 @@ class SermonRepository @Inject constructor(
      * iOS `applyBibleReference(_:toSermonWithID:)`: a typed reference replaces the one taken from the
      * title. Blank text keeps the old one; church imports are left alone.
      */
-    suspend fun applyBibleReference(sermonId: String, refText: String) {
+    suspend fun applyBibleReference(sermonId: String, refText: String, zone: ZoneId = ZoneId.systemDefault()) {
         val trimmed = SwiftText.trim(refText)
         if (trimmed.isEmpty()) return
         val live = sermonDao.getById(sermonId)?.takeIf { it.isUserData } ?: return
-        sermonDao.upsert(SermonReferenceParser.applyTo(live, trimmed, languages()).copy(needsSync = true))
+        val updated = SermonReferenceParser.applyTo(live, trimmed, languages()).copy(needsSync = true)
+        sermonDao.upsert(updated)
+        if (updated.bookOrd != live.bookOrd || updated.chapters != live.chapters) markRead(updated, zone)
     }
 
     private suspend fun markRead(sermon: SermonEntity, zone: ZoneId) {
@@ -214,7 +216,7 @@ class SermonRepository @Inject constructor(
      * cleared link clears `youtubeID` (iOS keeps playing the old video: IOS_ISSUES K11); the old video's
      * index row goes when the video changes (K7); the preached-on day can change (§4 question 4).
      */
-    suspend fun update(sermonId: String, edit: SermonEdit) {
+    suspend fun update(sermonId: String, edit: SermonEdit, zone: ZoneId = ZoneId.systemDefault()) {
         val live = sermonDao.getById(sermonId)?.takeIf { it.isUserData && it.deletedAt == null } ?: return
         var s = live.copy(
             title = edit.title, preachedOn = SermonRules.dayKey(edit.preachedOn), preacher = edit.preacher,
@@ -233,6 +235,8 @@ class SermonRepository @Inject constructor(
             if (oldID != null && oldID != s.youtubeID) dropVideoIndex(oldID, sermonId, now)
         }
         upsertVideoIndex(s)
+        // A reference set or changed by the user marks its chapters read today (never un-reads one already read).
+        if (s.bookOrd != null && (s.bookOrd != live.bookOrd || s.chapters != live.chapters)) markRead(s, zone)
     }
 
     /** Joins, changes or (with null) leaves a series; both series' `sermonIds` are pushed again. */

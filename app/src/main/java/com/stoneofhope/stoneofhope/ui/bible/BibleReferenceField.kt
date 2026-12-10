@@ -245,6 +245,7 @@ private fun problemMessage(problem: BibleRefProblem): String = when (problem) {
     BibleRefProblem.ReversedVerseRange -> stringResource(R.string.bible_ref_reversed_range)
     BibleRefProblem.VerseRangeNotAllowed -> stringResource(R.string.bible_ref_range_not_allowed)
     BibleRefProblem.InvalidChapterList -> stringResource(R.string.bible_ref_invalid_chapter_list)
+    BibleRefProblem.InvalidVerseList -> stringResource(R.string.bible_ref_invalid_verse_list)
 }
 
 /** iOS `BibleBookHelper.bookDisplayLabel`: "Exodus (Exo, Ex)". */

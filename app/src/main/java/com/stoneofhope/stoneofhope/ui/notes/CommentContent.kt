@@ -39,13 +39,13 @@ fun CommentContent(
     val parts = remember(content) { CommentPart.parts(content) }
     // Plain words stay a single Text, exactly as they were.
     if (parts.none { it is CommentPart.Verse }) {
-        Text(content, style = style, color = color, modifier = modifier)
+        Text(content.richAnnotated(), style = style, color = color, modifier = modifier)
         return
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         parts.forEach { part ->
             when (part) {
-                is CommentPart.Words -> Text(part.text, style = style, color = color)
+                is CommentPart.Words -> Text(part.text.richAnnotated(), style = style, color = color)
                 is CommentPart.Verse -> {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (showsVerseIcon) Icon(Icons.Outlined.ChatBubbleOutline, null, tint = color.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
@@ -57,7 +57,7 @@ fun CommentContent(
                             Text(part.reference, style = textStyle(12), color = color)
                         }
                     }
-                    Text(part.text, style = style, color = color)
+                    Text(part.text.richAnnotated(), style = style, color = color)
                 }
             }
         }

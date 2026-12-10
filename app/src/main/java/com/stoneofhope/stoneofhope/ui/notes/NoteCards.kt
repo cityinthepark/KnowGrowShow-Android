@@ -202,7 +202,7 @@ fun NoteListCard(
             if (note.noteType == NoteType.Image) NoteImage(note, maxHeight = 180.dp, modifier = Modifier.padding(top = 8.dp, end = 10.dp))
             if (card.showsBody && card.displayContent.isNotBlank()) {
                 Text(
-                    card.displayContent,
+                    if (note.noteType == NoteType.BibleVerse) AnnotatedString(card.displayContent) else card.displayContent.richAnnotated(),
                     style = textStyle(15, 1.55f),
                     color = c.neutral100,
                     maxLines = maxLines,

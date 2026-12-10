@@ -55,13 +55,14 @@ fun ChurchImportResult.message(): ImportMessage = when (this) {
 
 data class OnlineResourceState(
     val profile: ChurchProfile? = null,
-    /** Offers "Import Latest Updates" instead of "Import all Sermons". */
-    val imported: Boolean = false,
+    /** Fetching the sermons right after linking (the dimmed "Importing Sermons..." overlay). */
     val importing: Boolean = false,
     val message: ImportMessage? = null,
-    /** In "My churches" (imported here or, after C4, on another device). */
+    /** Linked: in "My churches" (here or, after C4, on another device). */
     val followed: Boolean = false,
     val primary: Boolean = false,
+    /** Another church is already primary, so linking asks whether this one takes over. */
+    val otherPrimary: Boolean = false,
 )
 
 /** iOS `OnlineResourceDetailView`. Argument: [ARG_KEY], the church key. */
@@ -78,11 +79,16 @@ class OnlineResourceViewModel @Inject constructor(
     val state: StateFlow<OnlineResourceState> = _state
 
     init {
-        viewModelScope.launch { _state.update { it.copy(imported = importer.hasImported(churchKey)) } }
         viewModelScope.launch {
             churches.observe().collect { rows ->
                 val row = rows.firstOrNull { it.churchKey == churchKey }
-                _state.update { it.copy(followed = row != null, primary = row?.isPrimary == true) }
+                _state.update {
+                    it.copy(
+                        followed = row != null,
+                        primary = row?.isPrimary == true,
+                        otherPrimary = rows.any { r -> r.isPrimary && r.churchKey != churchKey },
+                    )
+                }
             }
         }
     }
@@ -92,15 +98,23 @@ class OnlineResourceViewModel @Inject constructor(
         viewModelScope.launch { churches.setPrimary(churchKey) }
     }
 
-    fun import() {
+    /**
+     * Links the church, then fetches its sermons; from then on they update by themselves. Only a failed
+     * connection is reported (iOS): a linked church is retried the next time the app opens.
+     */
+    fun link(makePrimary: Boolean) {
         if (_state.value.importing) return
-        val updates = _state.value.imported
         _state.update { it.copy(importing = true) }
         viewModelScope.launch {
-            val result = if (updates) importer.importUpdates(churchKey) else importer.importAll(churchKey)
-            val imported = importer.hasImported(churchKey)
-            _state.update { it.copy(importing = false, imported = imported, message = result.message()) }
+            churches.link(churchKey, makePrimary)
+            val result = importer.importNow(churchKey)
+            _state.update { it.copy(importing = false, message = result.message().takeIf { result is ChurchImportResult.Unreachable }) }
         }
+    }
+
+    /** Unlinks; the sermons already here stay. */
+    fun unlink() {
+        viewModelScope.launch { churches.remove(churchKey) }
     }
 
     fun dismissMessage() = _state.update { it.copy(message = null) }

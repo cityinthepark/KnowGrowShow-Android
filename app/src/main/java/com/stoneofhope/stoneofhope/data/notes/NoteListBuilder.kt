@@ -28,7 +28,7 @@ object NoteRelations {
 
     /** Same verses, version and sermon / video bucket — the day is not part of it any more. */
     private fun sameVerse(a: NoteEntity, b: NoteEntity) =
-        a.bookOrd == b.bookOrd && a.chapterOrd == b.chapterOrd && a.verseStart == b.verseStart && a.end() == b.end() &&
+        a.bookOrd == b.bookOrd && a.chapterOrd == b.chapterOrd && a.verseStart == b.verseStart && a.end() == b.end() && a.verseList == b.verseList &&
             version(a.versionAbbr) == version(b.versionAbbr) && BibleLinkBucket.from(a) == BibleLinkBucket.from(b)
 
     private val NoteEntity.isActive get() = deletedAt == null && !isDeleted
@@ -59,7 +59,7 @@ object NoteRelations {
      * whose verses have no anchor among [notes] (so a note saved together with its anchor counts once).
      */
     fun bibleEntries(notes: List<NoteEntity>): List<NoteEntity> {
-        fun verses(n: NoteEntity) = listOf(n.bookOrd, n.chapterOrd, n.verseStart, n.end())
+        fun verses(n: NoteEntity) = listOf(n.bookOrd, n.chapterOrd, n.verseStart, n.end(), n.verseList)
         val anchored = notes.filter { it.noteType == NoteType.BibleVerse }.mapTo(HashSet(), ::verses)
         return notes.filter { it.noteType == NoteType.BibleVerse || (it.hasScripture && verses(it) !in anchored) }
     }

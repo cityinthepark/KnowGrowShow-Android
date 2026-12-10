@@ -5,16 +5,24 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -24,8 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -44,6 +51,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -59,6 +68,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -84,6 +99,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun OnlineResourceScreen(onBack: () -> Unit, viewModel: OnlineResourceViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var askPrimary by remember { mutableStateOf(false) }
+    var confirmUnlink by remember { mutableStateOf(false) }
     val c = AppTheme.colors
     val context = LocalContext.current
     fun open(url: String) = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
@@ -104,69 +121,71 @@ fun OnlineResourceScreen(onBack: () -> Unit, viewModel: OnlineResourceViewModel 
             if (profile == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else {
-                Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(profile.name, style = textStyle(12, weight = FontWeight.SemiBold), color = c.neutral100)
-                    // Only followed churches can be primary; there is always exactly one, so it can't be switched off here.
-                    if (state.followed) {
-                        FilterChip(
-                            selected = state.primary,
-                            onClick = { if (!state.primary) viewModel.setPrimary() },
-                            label = { Text(stringResource(if (state.primary) R.string.online_primary else R.string.online_set_primary)) },
-                            leadingIcon = if (state.primary) { { Icon(Icons.Filled.Check, null, Modifier.size(18.dp)) } } else null,
-                            modifier = Modifier.testTag("onlinePrimary"),
-                        )
-                    }
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = c.surface0),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(16.dp),
                     ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface0).padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
                             ChurchLogo(profile)
-                            // Followed on another device (synced list) but no sermons here yet.
-                            if (state.followed && !state.imported) {
-                                Text(stringResource(R.string.online_followed_elsewhere), style = textStyle(14), color = c.neutral90, modifier = Modifier.testTag("onlineFollowedElsewhere"))
+                            Spacer(Modifier.height(12.dp))
+                            Text(profile.name, style = textStyle(20, weight = FontWeight.Bold), color = c.neutral100, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(8.dp))
+                            if (state.followed) {
+                                val ok = if (isSystemInDarkTheme()) Color(0xFF32D74B) else Color(0xFF1F9D55)
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(999.dp)).background(ok.copy(alpha = 0.15f)).padding(horizontal = 10.dp, vertical = 4.dp).testTag("onlineLinked"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Filled.Check, null, Modifier.size(14.dp), tint = ok)
+                                    Text(stringResource(R.string.online_linked), style = textStyle(13, weight = FontWeight.SemiBold), color = ok, modifier = Modifier.padding(start = 4.dp))
+                                }
+                            } else {
+                                Button(
+                                    // With another church already primary the user chooses; the first one linked is primary by itself.
+                                    onClick = { if (state.otherPrimary) askPrimary = true else viewModel.link(makePrimary = true) },
+                                    enabled = !state.importing,
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier.testTag("onlineLink"),
+                                ) {
+                                    Text(stringResource(R.string.online_link), fontWeight = FontWeight.SemiBold)
+                                }
                             }
-                            profile.intro?.let { Text(it, style = textStyle(17), color = c.neutral100) }
-                            Button(
-                                onClick = viewModel::import,
-                                enabled = !state.importing,
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth().testTag("onlineImport"),
-                            ) {
+                            profile.intro?.let {
+                                Text(it, style = textStyle(15), color = c.neutral90, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+                            }
+                            if (profile.churchWebsite != null || profile.youtubeHomeLink != null) {
+                                Column(Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.background)) {
+                                    profile.churchWebsite?.let { url ->
+                                        LinkRow(stringResource(R.string.online_website), profile, Modifier.testTag("onlineWebsite")) { open(url) }
+                                    }
+                                    if (profile.churchWebsite != null && profile.youtubeHomeLink != null) {
+                                        HorizontalDivider(Modifier.padding(start = 62.dp), color = c.neutral90.copy(alpha = 0.2f))
+                                    }
+                                    profile.youtubeHomeLink?.let { url ->
+                                        LinkRow(stringResource(R.string.online_youtube), profile, Modifier.testTag("onlineYouTube")) { open(url) }
+                                    }
+                                }
+                            }
+                            if (state.followed) {
                                 Text(
-                                    stringResource(if (state.imported) R.string.online_import_updates else R.string.online_import_all),
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(vertical = 6.dp),
+                                    stringResource(R.string.online_auto_note),
+                                    style = textStyle(13),
+                                    color = c.neutral90,
+                                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 10.dp).testTag("onlineAutoNote"),
                                 )
-                            }
-                            Text(
-                                stringResource(R.string.online_needs_internet),
-                                style = textStyle(13),
-                                color = c.neutral90,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            )
-                        }
-                    }
-                    if (profile.churchWebsite != null || profile.youtubeHomeLink != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            profile.churchWebsite?.let { url ->
-                                OutlinedButton(onClick = { open(url) }, modifier = Modifier.weight(1f).testTag("onlineWebsite")) {
-                                    Icon(Icons.Outlined.Language, null, Modifier.size(18.dp))
-                                    Text(stringResource(R.string.online_website), Modifier.padding(start = 8.dp))
-                                }
-                            }
-                            profile.youtubeHomeLink?.let { url ->
-                                OutlinedButton(onClick = { open(url) }, modifier = Modifier.weight(1f).testTag("onlineYouTube")) {
-                                    Icon(Icons.Outlined.PlayCircle, null, Modifier.size(18.dp))
-                                    Text(stringResource(R.string.online_youtube), Modifier.padding(start = 8.dp))
+                                TextButton(onClick = { confirmUnlink = true }, modifier = Modifier.padding(top = 4.dp).testTag("onlineUnlink")) {
+                                    Text(stringResource(R.string.online_unlink), color = MaterialTheme.colorScheme.error, style = textStyle(16))
                                 }
                             }
                         }
+                        // The web's note sits at the bottom of the page, apart from the church.
+                        Spacer(Modifier.weight(1f).heightIn(min = 28.dp))
+                        HorizontalDivider(color = c.neutral90.copy(alpha = 0.2f))
+                        Spacer(Modifier.height(24.dp))
+                        AskCard()
                     }
                 }
             }
@@ -190,6 +209,39 @@ fun OnlineResourceScreen(onBack: () -> Unit, viewModel: OnlineResourceViewModel 
         }
     }
 
+    if (askPrimary) {
+        AlertDialog(
+            onDismissRequest = { askPrimary = false },
+            title = { Text(stringResource(R.string.online_primary_prompt, state.profile?.name.orEmpty())) },
+            confirmButton = {
+                TextButton(onClick = { askPrimary = false; viewModel.link(makePrimary = true) }, modifier = Modifier.testTag("onlineLinkPrimary")) {
+                    Text(stringResource(R.string.online_set_primary))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { askPrimary = false }) { Text(stringResource(R.string.cancel)) }
+                    TextButton(onClick = { askPrimary = false; viewModel.link(makePrimary = false) }, modifier = Modifier.testTag("onlineLinkOnly")) {
+                        Text(stringResource(R.string.online_link_only))
+                    }
+                }
+            },
+        )
+    }
+    if (confirmUnlink) {
+        AlertDialog(
+            onDismissRequest = { confirmUnlink = false },
+            title = { Text(stringResource(R.string.online_unlink_title)) },
+            text = { Text(stringResource(R.string.online_unlink_message)) },
+            confirmButton = {
+                TextButton(onClick = { confirmUnlink = false; viewModel.unlink() }, modifier = Modifier.testTag("onlineUnlinkConfirm")) {
+                    Text(stringResource(R.string.online_unlink), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmUnlink = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
     state.message?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::dismissMessage,
@@ -211,25 +263,68 @@ fun OnlineResourceScreen(onBack: () -> Unit, viewModel: OnlineResourceViewModel 
     }
 }
 
+/** One outside link: a tinted round icon, the title and a chevron. */
+@Composable
+private fun LinkRow(text: String, profile: ChurchProfile, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ChurchLogo(profile, 34.dp)
+        Text(text, style = textStyle(15, weight = FontWeight.SemiBold), color = AppTheme.colors.neutral100, modifier = Modifier.padding(start = 12.dp).weight(1f))
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(20.dp), tint = AppTheme.colors.neutral90)
+    }
+}
+
+/** Support's address with a subject and a template to fill in (same as iOS). */
+private val REQUEST_MAIL = "mailto:support@stoneofhope.app?subject=" +
+    java.net.URLEncoder.encode("Church Enrolment Request", "UTF-8").replace("+", "%20") + "&body=" +
+    java.net.URLEncoder.encode(
+        "Church name:\nCity / country:\nContact person:\nContact email or phone:\nChurch website:\nWhere the sermons are (YouTube / website / other):\nA short introduction to your church:\n",
+        "UTF-8",
+    ).replace("+", "%20")
+
+/** The web's note for churches that are not in the app yet ("get in touch" opens an email). */
+@Composable
+private fun AskCard() {
+    val c = AppTheme.colors
+    val linkColor = MaterialTheme.colorScheme.primary
+    val body = buildAnnotatedString {
+        val styles = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+        val sentence = stringResource(R.string.online_ask_body, "\u0001")
+        for (ch in sentence) when (ch) {
+            '\u0001' -> withLink(LinkAnnotation.Url(REQUEST_MAIL, styles)) { append(stringResource(R.string.online_ask_link)) }
+            else -> append(ch)
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface0).padding(16.dp).testTag("onlineAsk"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(stringResource(R.string.online_ask_title), style = textStyle(15, weight = FontWeight.Bold), color = c.neutral100)
+        Text(body, style = textStyle(14), color = c.neutral90)
+    }
+}
+
 /** Logos shipped with the app, by the profile's `logoImageName` (iOS asset names). */
 @DrawableRes
 private fun bundledLogo(name: String?): Int? = when (name) {
-    "riversideLogo" -> R.drawable.riverside_logo
+    "riversideLogo" -> R.drawable.riverside_logo_mark
     else -> null
 }
 
 /** The bundled logo, else `logoURL` (downloaded once per run, no image library). */
 @Composable
-private fun ChurchLogo(profile: ChurchProfile) {
-    val modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+private fun ChurchLogo(profile: ChurchProfile, size: androidx.compose.ui.unit.Dp = 84.dp) {
+    val modifier = Modifier.size(size).clip(CircleShape).background(Color.White)
     val bundled = bundledLogo(profile.logoImageName)
     if (bundled != null) {
-        Image(painterResource(bundled), contentDescription = null, contentScale = ContentScale.FillWidth, modifier = modifier)
+        Image(painterResource(bundled), contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
         return
     }
     val url = profile.logoURL ?: return
     val bitmap by produceState(RemoteLogos.cache[url], url) { if (value == null) value = RemoteLogos.load(url) }
-    bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillWidth, modifier = modifier) }
+    bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier) }
 }
 
 private object RemoteLogos {

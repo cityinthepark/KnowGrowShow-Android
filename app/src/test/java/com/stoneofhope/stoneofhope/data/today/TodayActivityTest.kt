@@ -212,7 +212,7 @@ class TodayActivityTest {
     }
 
     @Test
-    fun aChapterNoteOrVerseNoteTodayCountsAsReadButAPrayerOrNoteReferringToAVerseDoesNot() = runTest {
+    fun onlyChaptersWithAReadingLogCountAsRead_notesVerseNotesAndPrayersNeverAddOne() = runTest {
         db.noteDao().upsertAll(
             listOf(
                 note(NoteType.BibleVerse) { copy(content = "", bookOrd = 43, chapterOrd = 3, verseStart = 16, verseEnd = 16, versionAbbr = "KJV") },
@@ -225,7 +225,7 @@ class TodayActivityTest {
         )
         db.chapterLogDao().upsert(com.stoneofhope.stoneofhope.data.local.entity.ChapterLogEntity(id = id(), bookOrd = 45, chapter = 8, readOn = inDay))
         val rows = activity().chaptersRead
-        assertEquals(listOf(20 to 1, 43 to 3, 45 to 8), rows.map { it.bookOrd to it.chapter })
-        assertEquals("only the marked one can be unread", listOf(false, false, true), rows.map { it.isLogged })
+        assertEquals(listOf(45 to 8), rows.map { it.bookOrd to it.chapter })
+        assertEquals(listOf(true), rows.map { it.isLogged })
     }
 }

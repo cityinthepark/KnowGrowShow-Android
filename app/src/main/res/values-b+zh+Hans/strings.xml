@@ -88,6 +88,7 @@
         <item quantity="other">%1$s %2$d 只有 %3$d 节。</item>
     </plurals>
     <string name="bible_ref_reversed_range">节的范围结束早于开始。</string>
+    <string name="bible_ref_invalid_verse_list">请只写同一章的节号，例如 诗 37:1, 7-8。</string>
     <string name="bible_ref_range_not_allowed">这里只能输入单节。</string>
     <string name="bible_ref_invalid_chapter_list">这不是一个有效的章节。</string>
     <string name="bible_ref_needs_chapter">还需输入章。</string>
@@ -449,8 +450,6 @@
     <plurals name="settings_script_value"><item quantity="other">%d 秒</item></plurals>
     <string name="settings_script_footer">视频和音频的“字幕”按钮会按此秒数抓取内容（1–30）。</string>
     <string name="online_resources">线上资源</string>
-    <string name="online_import_all">导入所有讲道</string>
-    <string name="online_import_updates">导入最新更新</string>
     <string name="online_importing">正在导入讲道 …</string>
     <string name="online_needs_internet">⚠️ 此功能需要联网以获取最新讲道内容。</string>
     <string name="online_import_done">导入完成：%1$s，%2$s</string>
@@ -459,12 +458,22 @@
     <string name="online_import_nothing_new">没有新的讲道内容。</string>
     <string name="online_import_unreachable">无法连接，请检查网络后再试。</string>
     <string name="online_import_unavailable">这个教会的讲道暂时无法导入。</string>
-    <string name="online_import_incomplete">有部分文件没有下载成功，请点"导入最新更新"再试一次。</string>
+    <string name="online_import_incomplete">有部分文件没有下载成功，下次打开 App 时会再试一次。</string>
     <string name="online_website">网站</string>
-    <string name="online_youtube">YouTube</string>
+    <string name="online_youtube">YouTube 频道</string>
     <string name="online_primary">主教会</string>
-    <string name="online_followed_elsewhere">你在其他设备上关注了这个教会。导入讲道后，才能在这台设备上使用。</string>
     <string name="online_set_primary">设为主教会</string>
+    <string name="online_link">关联教会</string>
+    <string name="online_linked">已关联</string>
+    <string name="online_unlink">取消关联</string>
+    <string name="online_unlink_title">取消关联这间教会？</string>
+    <string name="online_unlink_message">已下载的讲道会保留在这部手机上。</string>
+    <string name="online_primary_prompt">要把 %1$s 设为主教会吗？</string>
+    <string name="online_link_only">仅关联</string>
+    <string name="online_auto_note">资料更新后，新讲道会自动加入。</string>
+    <string name="online_ask_title">也想把你教会的历史讲道放进应用吗？</string>
+    <string name="online_ask_body">请你的教会%1$s。在此之前，你也可以随时用音频或视频链接添加自己的讲道。</string>
+    <string name="online_ask_link">联系我们</string>
     <string name="settings_legal">法律信息</string>
     <string name="settings_privacy">隐私政策</string>
     <string name="settings_terms">使用条款</string>

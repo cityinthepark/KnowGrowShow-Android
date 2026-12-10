@@ -10,8 +10,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
 
 /**
- * "My churches" and the one primary church (docs/CHURCH_IMPORT_PLAN.md §2.6): a church is added by
- * its first successful import, the first one added becomes primary, the user can move primary to
+ * "My churches" and the one primary church (docs/CHURCH_IMPORT_PLAN.md §2.6): a church is added when
+ * the user links it, the first one added becomes primary, the user can move primary to
  * another, and when the primary goes the earliest remaining one takes over. Every change marks the
  * row for the `settings/preferences.churches` push (C4).
  */
@@ -36,6 +36,25 @@ class OnlineChurches @Inject constructor(private val db: AppDatabase, private va
         normalize(now)
     }
 
+    /**
+     * The user links a church (iOS `FollowedChurches.link`, like "follow" on the web). The first church
+     * linked is primary; otherwise [makePrimary] says whether this one takes over. A church unlinked
+     * earlier (a tombstone) comes back as a new link.
+     */
+    suspend fun link(churchKey: String, makePrimary: Boolean) {
+        db.withTransaction {
+            val now = clock.instant()
+            val existing = dao.getByKey(churchKey)
+            when {
+                existing == null -> dao.upsert(OnlineChurchEntity(churchKey = churchKey, importedAt = now, updatedAt = now, needsSync = true))
+                existing.deletedAt != null ->
+                    dao.upsert(existing.copy(isPrimary = false, importedAt = now, deletedAt = null, updatedAt = now, needsSync = true))
+            }
+            normalize(now)
+        }
+        if (makePrimary) setPrimary(churchKey)
+    }
+
     /** Makes [churchKey] the only primary. False when it isn't followed. */
     suspend fun setPrimary(churchKey: String): Boolean = db.withTransaction {
         val live = dao.active()
@@ -48,7 +67,7 @@ class OnlineChurches @Inject constructor(private val db: AppDatabase, private va
         true
     }
 
-    /** Unfollows (a tombstone, so other devices learn of it). No UI yet. */
+    /** Unlinks (a tombstone, so other devices learn of it). Its sermons stay on the device. */
     suspend fun remove(churchKey: String) = db.withTransaction {
         val row = dao.getByKey(churchKey)?.takeIf { it.deletedAt == null } ?: return@withTransaction
         val now = clock.instant()

@@ -158,6 +158,7 @@ class NoteActionRepository @Inject constructor(
                 id = commentId, noteId = noteId, content = text, createdAt = now,
                 bookOrd = live.bookOrd.takeIf { copyAnchor }, chapterOrd = live.chapterOrd.takeIf { copyAnchor },
                 verseStart = live.verseStart.takeIf { copyAnchor }, verseEnd = live.verseEnd.takeIf { copyAnchor },
+                verses = live.verses.takeIf { copyAnchor },
                 versionAbbr = live.versionAbbr.takeIf { copyAnchor }, refKey = live.refKey.takeIf { copyAnchor },
                 sermonId = live.sermonId, youtubeID = live.youtubeID?.takeIf { it.isNotEmpty() }, needsSync = true,
             )

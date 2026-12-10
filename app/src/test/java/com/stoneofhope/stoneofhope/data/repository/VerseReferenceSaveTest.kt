@@ -15,6 +15,7 @@ import com.stoneofhope.stoneofhope.data.local.entity.TagEntity
 import com.stoneofhope.stoneofhope.data.local.entity.UserVerseEntity
 import com.stoneofhope.stoneofhope.data.model.NoteType
 import com.stoneofhope.stoneofhope.data.model.NoteVerseAnchor
+import com.stoneofhope.stoneofhope.data.notes.bibleVerseRef
 import com.stoneofhope.stoneofhope.data.settings.BibleVersionPreferences
 import com.stoneofhope.stoneofhope.data.sync.MutableClock
 import java.time.Duration
@@ -431,4 +432,47 @@ class VerseReferenceSaveTest {
         assertEquals(listOf("CUV_43_3_16", "CUV_43_3_17", "KJV_43_3_16", "KJV_43_3_17"), ids)
         assertFalse(db.noteDao().getById(pulled.id)!!.needsSync)
     }
+
+    // MARK: - Several verses of one chapter
+
+    @Test fun nonContiguousVersesAreOneAnchorWithTheTextOfEachVerse() = runTest {
+        val r = repo(bundled = true)
+        val result = r.saveVerseFromText("Ps37:1，7-8")!!
+        with(result.anchor) {
+            assertEquals(listOf(1, 7, 8), verses)
+            assertEquals(listOf(19, 37, 1, 1), listOf(bookOrd, chapterOrd, verseStart, verseEnd))
+            assertEquals("VS:19:37:1-1", refKey)
+            assertEquals("Psalms 37:1, 7-8", bibleVerseRef)
+        }
+        assertEquals(1, anchors().size)
+        for (v in listOf(1, 7, 8)) assertTrue("verse $v", db.userVerseDao().getById("KJV_19_37_$v")!!.content.isNotBlank())
+        assertNull(db.userVerseDao().getById("KJV_19_37_2"))
+    }
+
+    @Test fun sameListDedupesButOverlappingListsAreSeparateAnchors() = runTest {
+        val r = repo(bundled = true)
+        val a = r.saveVerseFromText("Ps37:1,7-8")!!
+        val b = r.saveVerseFromText("Ps 37:1, 7-8")!!
+        assertEquals(a.anchor.id, b.anchor.id)
+        r.saveVerseFromText("Ps37:1")
+        r.saveVerseFromText("Ps37:1-8")
+        r.saveVerseFromText("Ps37:1,7")
+        assertEquals(4, anchors().size)
+    }
+
+    @Test fun contiguousPassageStoresNoVersesField() = runTest {
+        val result = repo(bundled = true).saveVerseFromText("Ps37:1-3")!!
+        assertNull(result.anchor.verses)
+    }
+
+    @Test fun noteBodyShortcutAlsoTakesAVerseList() = runTest {
+        val result = repo(bundled = true).saveNoteFromContent("Ps37:1,7-8 trust", bibleRefText = null)
+        val anchor = (result as com.stoneofhope.stoneofhope.data.repository.NoteInputSaveResult.Verse).result.anchor
+        assertEquals(listOf(1, 7, 8), anchor.verses)
+        assertEquals("trust", reflections().single().content)
+        assertEquals(listOf(1, 7, 8), reflections().single().verses)
+    }
+
+    private suspend fun NoteRepository.saveVerseFromText(text: String) =
+        (saveNoteFromContent("", bibleRefText = text) as? NoteInputSaveResult.Verse)?.result
 }

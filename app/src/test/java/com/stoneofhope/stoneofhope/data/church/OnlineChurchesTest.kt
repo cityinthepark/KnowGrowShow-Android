@@ -48,6 +48,28 @@ class OnlineChurchesTest {
     private suspend fun synced(key: String) = dao.upsert(dao.getByKey(key)!!.withSyncState(false, clock.now))
 
     @Test
+    fun linkRevivesAnUnlinkedChurchAndPrimaryOnlyWhenAsked() = runTest {
+        churches.link("riverside", makePrimary = false)
+        assertEquals(listOf("riverside"), primary()) // the first one linked is primary
+        at(1); churches.link("zion", makePrimary = false)
+        assertEquals(listOf("riverside"), primary())
+        at(2); churches.link("grace", makePrimary = true)
+        assertEquals(listOf("grace"), primary())
+
+        at(3); churches.remove("grace")
+        assertEquals(2, churches.followed().size)
+        assertEquals(1, primary().size) // exactly one primary while any church is linked
+        assertTrue(dao.getByKey("grace")!!.deletedAt != null)
+
+        at(4); churches.link("grace", makePrimary = false)
+        val grace = dao.getByKey("grace")!!
+        assertEquals(null, grace.deletedAt)
+        assertEquals(t0.plusSeconds(4 * 60), grace.importedAt)
+        assertTrue(grace.needsSync)
+        assertEquals(3, churches.followed().size)
+    }
+
+    @Test
     fun firstImportIsPrimaryAndLaterOnesAreNot() = runTest {
         churches.recordImport("riverside", "20260802")
         val r = dao.getByKey("riverside")!!

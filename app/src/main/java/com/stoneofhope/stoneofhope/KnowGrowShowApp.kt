@@ -113,7 +113,8 @@ private object Routes {
     const val NotesReview = "review/{${NotesReviewViewModel.ARG_DAY}}"
     const val Chapter = "chapter/{${ChapterViewModel.ARG_BOOK_ORD}}/{${ChapterViewModel.ARG_CHAPTER_ORD}}/{${ChapterViewModel.ARG_TAB}}"
     const val VersePage = "chapterVerse/{${ChapterViewModel.ARG_BOOK_ORD}}/{${ChapterViewModel.ARG_CHAPTER_ORD}}/" +
-        "{${ChapterVerseViewModel.ARG_VERSE_START}}/{${ChapterVerseViewModel.ARG_VERSE_END}}"
+        "{${ChapterVerseViewModel.ARG_VERSE_START}}/{${ChapterVerseViewModel.ARG_VERSE_END}}" +
+        "?${ChapterVerseViewModel.ARG_VERSES}={${ChapterVerseViewModel.ARG_VERSES}}"
     const val Sermon = "sermon/{${SermonViewModel.ARG_ID}}?${SermonViewModel.ARG_BOOK}={${SermonViewModel.ARG_BOOK}}" +
         "&${SermonViewModel.ARG_CHAPTER}={${SermonViewModel.ARG_CHAPTER}}&${SermonViewModel.ARG_ENTRY}={${SermonViewModel.ARG_ENTRY}}" +
         "&${SermonViewModel.ARG_NOTICE}={${SermonViewModel.ARG_NOTICE}}"
@@ -143,7 +144,8 @@ private object Routes {
 
     fun chapter(bookOrd: Int, chapterOrd: Int, tab: ChapterTab) = "chapter/$bookOrd/$chapterOrd/${tab.ordinal}"
 
-    fun chapterVerse(v: ChapterVerse) = "chapterVerse/${v.bookOrd}/${v.chapterOrd}/${v.verseStart}/${v.verseEnd}"
+    fun chapterVerse(v: ChapterVerse) = "chapterVerse/${v.bookOrd}/${v.chapterOrd}/${v.verseStart}/${v.verseEnd}" +
+        (v.verses?.let { "?${ChapterVerseViewModel.ARG_VERSES}=${it.joinToString(",")}" } ?: "")
 
     fun comingSoon(title: String) = "comingSoon/" + Uri.encode(title)
 
@@ -341,6 +343,7 @@ fun KnowGrowShowApp(
                         navArgument(ChapterViewModel.ARG_CHAPTER_ORD) { type = NavType.IntType },
                         navArgument(ChapterVerseViewModel.ARG_VERSE_START) { type = NavType.IntType },
                         navArgument(ChapterVerseViewModel.ARG_VERSE_END) { type = NavType.IntType },
+                        navArgument(ChapterVerseViewModel.ARG_VERSES) { type = NavType.StringType; defaultValue = "" },
                     ),
                 ) {
                     ChapterVerseScreen(

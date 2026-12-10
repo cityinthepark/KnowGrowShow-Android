@@ -163,7 +163,8 @@ class SermonRepositoryTest {
         assertEquals("https://www.youtube.com/watch?v=$vid", s.videoUrl)
         assertEquals("Romans 5", s.chapterRange)
         assertEquals("20261028", s.preachedOn)
-        assertTrue(readToday(45, 5))
+        // A reference guessed from the video title does not mark the chapter read.
+        assertFalse(readToday(45, 5))
 
         val index = db.youTubeVideoDao().getById(vid)!!
         assertEquals(s.id, index.sermonId)
@@ -202,9 +203,21 @@ class SermonRepositoryTest {
         val s = db.sermonDao().getById(r.sermonId)!!
         assertEquals("John 3", s.chapterRange)
         assertEquals(listOf(3), s.chapters)
-        // IOS_ISSUES K5: iOS marks the title's Romans 5 and never the typed John 3.
+        // Only the typed reference marks a chapter read; the title's Romans 5 never does.
         assertTrue(readToday(43, 3))
         assertFalse(readToday(45, 5))
+    }
+
+    @Test fun referenceSetOrChangedLaterMarksChaptersReadButNeverUnreads() = runTest {
+        val sermon = sermons.createManual("Grace", "", "", null, zone)
+        assertFalse(readToday(45, 6))
+        sermons.update(sermon.id, SermonEdit("Grace", LocalDate.of(2026, 10, 28), "Romans 6", "", "", "", "", ""), zone)
+        assertTrue(readToday(45, 6))
+        sermons.update(sermon.id, SermonEdit("Grace", LocalDate.of(2026, 10, 28), "Romans 6", "", "", "", "", ""), zone)
+        assertEquals(1, db.chapterLogDao().activeFor(45, 6).size)
+        sermons.applyBibleReference(sermon.id, "Romans 7", zone)
+        assertTrue(readToday(45, 7))
+        assertTrue(readToday(45, 6))
     }
 
     // MARK: - Edit

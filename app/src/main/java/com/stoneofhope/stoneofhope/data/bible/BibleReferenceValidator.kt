@@ -34,7 +34,16 @@ data class ResolvedBibleRef(
     val extraChapters: List<Int> = emptyList(),
     /** The extra comma-separated segments exactly as typed, e.g. `["5:1-3"]`. */
     val extraDisplaySegments: List<String> = emptyList(),
+    /**
+     * Several non-contiguous verses of [chapter] (`Ps 37:1, 7-8` → `[1, 7, 8]`), else null. [verseStart]/[verseEnd]
+     * then describe the first contiguous run only, so [refKey] stays readable by older clients.
+     */
+    val verses: List<Int>? = null,
 ) {
+    /** Every verse the reference covers (empty at chapter level). */
+    val verseList: List<Int>
+        get() = verses ?: verseStart?.let { s -> (s..(verseEnd ?: s)).toList() }.orEmpty()
+
     val allChapters: List<Int> get() = listOf(chapter) + extraChapters
 
     val level: BibleRefLevel get() = if (verseStart == null) BibleRefLevel.Chapter else BibleRefLevel.Verse
@@ -50,7 +59,11 @@ data class ResolvedBibleRef(
      * [language] lets the field echo use the reader's language instead.
      */
     fun displayText(language: BibleLanguage = BibleLanguage.English): String {
-        val base = BibleFormatter.display(refKey, language) ?: "${BibleBooks.name(bookOrd)} $chapter"
+        val base = if (verses != null) {
+            BibleFormatter.display(bookOrd, chapter, verseStart, verseEnd, null, showVersion = false, language = language, verses = verses)
+        } else {
+            BibleFormatter.display(refKey, language)
+        } ?: "${BibleBooks.name(bookOrd)} $chapter"
         return if (extraDisplaySegments.isEmpty()) base else (listOf(base) + extraDisplaySegments).joinToString(", ")
     }
 }
@@ -63,6 +76,9 @@ sealed interface BibleRefProblem {
     data object ReversedVerseRange : BibleRefProblem
     data object VerseRangeNotAllowed : BibleRefProblem
     data object InvalidChapterList : BibleRefProblem
+
+    /** A comma list after the verse that is not verse numbers of the same chapter ("Ps 37:1, 38:2"). */
+    data object InvalidVerseList : BibleRefProblem
 
     /**
      * Wait for a typing pause before showing: "5:3-1" is a prefix of "5:3-12", and an IME can briefly
@@ -95,6 +111,8 @@ object BibleReferenceValidator {
         if (text.isEmpty()) return BibleRefValidation.Empty
         if (config.allowsMultipleChapters && text.contains(",")) return validateMultipleChapters(text, config, languages)
 
+        if (text.contains(",") || text.contains("，")) return validateVerseList(text, config, languages)
+
         val scan = scan(text) ?: return bookTokenOnly(text, languages)
         val book = resolveBook(scan.bookToken, languages) ?: return BibleRefValidation.Invalid(BibleRefProblem.UnknownBook)
 
@@ -115,12 +133,62 @@ object BibleReferenceValidator {
         for (i in chars.indices) {
             chars[i] = when (chars[i]) {
                 '：' -> ':'
+                '，' -> ','
                 '－', '–', '—', '−' -> '-'
                 '　' -> ' '
                 else -> chars[i]
             }
         }
         return String(chars)
+    }
+
+    // MARK: Several verses of one chapter ("Ps37:1,7-8")
+
+    private val verseSegmentPattern = Regex("^($DIGIT{1,3})(?:$SPACE*-$SPACE*($DIGIT{1,3})?)?$")
+
+    /**
+     * "Ps 37:1, 7-8": the part before the first comma is an ordinary reference, every later segment is a
+     * verse or verse range of the SAME chapter. A trailing comma or an unfinished range ("1, 7-") is still
+     * being typed and is ignored; anything else (another chapter, words) is [BibleRefProblem.InvalidVerseList].
+     */
+    private fun validateVerseList(text: String, config: BibleRefConfig, languages: List<BibleLanguage>): BibleRefValidation {
+        val segments = text.split(",").map(SwiftText::trimWhitespaces)
+        val head = validate(segments.first(), config.copy(allowsMultipleChapters = false), languages)
+        val first = (head as? BibleRefValidation.Valid)?.ref ?: return head
+        val firstStart = first.verseStart ?: return BibleRefValidation.Invalid(BibleRefProblem.InvalidVerseList)
+        if (!config.allowsVerseRange) return BibleRefValidation.Invalid(BibleRefProblem.VerseRangeNotAllowed)
+        val book = BibleBooks.book(first.bookOrd) ?: return BibleRefValidation.Invalid(BibleRefProblem.UnknownBook)
+        val maxVerse = book.versesPerChapter[first.chapter - 1]
+
+        val verses = (firstStart..(first.verseEnd ?: firstStart)).toMutableList()
+        val rest = segments.drop(1)
+        for ((index, raw) in rest.withIndex()) {
+            val isLast = index == rest.lastIndex
+            if (raw.isEmpty()) {
+                if (isLast) break else return BibleRefValidation.Invalid(BibleRefProblem.InvalidVerseList)
+            }
+            val m = verseSegmentPattern.find(raw) ?: return BibleRefValidation.Invalid(BibleRefProblem.InvalidVerseList)
+            val lo = SwiftText.asciiInt(m.groups[1]?.value) ?: return BibleRefValidation.Invalid(BibleRefProblem.InvalidVerseList)
+            val hasDash = raw.contains("-")
+            val hi = SwiftText.asciiInt(m.groups[2]?.value)
+            if (hasDash && hi == null) {
+                if (isLast) break else return BibleRefValidation.Invalid(BibleRefProblem.InvalidVerseList)
+            }
+            val end = hi ?: lo
+            if (!book.isValidVerse(lo, first.chapter) || !book.isValidVerse(end, first.chapter)) {
+                return BibleRefValidation.Invalid(BibleRefProblem.VerseOutOfRange(book.ord, first.chapter, maxVerse))
+            }
+            if (end < lo) return BibleRefValidation.Invalid(BibleRefProblem.ReversedVerseRange)
+            verses += lo..end
+        }
+        val list = VerseList.normalize(verses)
+        if (!VerseList.isMultiRun(list)) {
+            // "Ps 37:1, 2" is just 1-2; "Ps 37:1," (comma still typed) stays what it was.
+            val (s, e) = VerseList.legacyStartEnd(list)
+            return BibleRefValidation.Valid(first.copy(verseStart = s, verseEnd = if (e == s) null else e))
+        }
+        val (s, e) = VerseList.legacyStartEnd(list)
+        return BibleRefValidation.Valid(first.copy(verseStart = s, verseEnd = if (e == s) null else e, verses = list))
     }
 
     // MARK: Multiple chapters (sermons only)

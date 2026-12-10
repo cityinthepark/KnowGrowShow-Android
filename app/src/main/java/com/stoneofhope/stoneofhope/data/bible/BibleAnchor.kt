@@ -30,6 +30,8 @@ data class BibleAnchor(
     val verseStart: Int?,
     val verseEnd: Int?,
     val versionAbbr: String,
+    /** Non-contiguous verses of the chapter (see [VerseList]); null for one contiguous passage. */
+    val verses: List<Int>? = null,
 ) {
     val isChapterLevel: Boolean get() = verseStart == null
 
@@ -37,12 +39,13 @@ data class BibleAnchor(
     val verseOrds: List<Int>
         get() {
             val start = verseStart ?: return emptyList()
+            if (!verses.isNullOrEmpty()) return VerseList.normalize(verses)
             val end = verseEnd ?: start
             return (minOf(start, end)..maxOf(start, end)).toList()
         }
 
     fun refLabel(showVersion: Boolean = false): String? =
-        BibleFormatter.display(bookOrd, chapterOrd, verseStart, verseEnd, versionAbbr, showVersion)
+        BibleFormatter.display(bookOrd, chapterOrd, verseStart, verseEnd, versionAbbr, showVersion, verses = verses)
 
     companion object {
         /** iOS `BibleAnchor.from(_ note:)`: needs book, chapter and a non-blank version. */
@@ -51,7 +54,7 @@ data class BibleAnchor(
             val chapterOrd = note.chapterOrd ?: return null
             val abbr = note.versionAbbr?.let(SwiftText::trim).orEmpty()
             if (abbr.isEmpty()) return null
-            return BibleAnchor(bookOrd, chapterOrd, note.verseStart, note.verseEnd, abbr)
+            return BibleAnchor(bookOrd, chapterOrd, note.verseStart, note.verseEnd, abbr, note.verses)
         }
     }
 }

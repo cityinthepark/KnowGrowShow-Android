@@ -195,7 +195,8 @@ private fun ReviewPageContent(page: ReviewPage) {
                     // A photo without a caption leaves no empty line under it.
                     if (note.noteType != NoteType.Image || page.card.displayContent.isNotBlank()) {
                         val body = numberedAnchorText(page.card.verseBlocks, Color.White.copy(alpha = 0.65f))
-                            ?: MarkedVerse(page.card.displayContent, page.card.bodyMarks).annotated()
+                            ?: if (page.card.bodyMarks.isEmpty() && note.noteType != NoteType.BibleVerse) page.card.displayContent.richAnnotated()
+                                else MarkedVerse(page.card.displayContent, page.card.bodyMarks).annotated()
                         MarkedText(body, style = textStyle(26, 1.4f, FontWeight.SemiBold), color = Color.White, modifier = Modifier.testTag("reviewBody"))
                     }
                 }

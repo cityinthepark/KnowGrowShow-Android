@@ -78,44 +78,35 @@ class OnlineResourceViewModelTest {
             """[{"id":"6a78f9985811ac6f86be436e","churchKey":"riverside","preachedOn":"20260802","seriesId":"6a166ac5f315e27a81e5b126","title":"Romans 1"}]"""
     }
 
-    private fun OnlineResourceViewModel.finish(): OnlineResourceState = runBlocking {
-        withTimeout(10_000) { state.first { !it.importing && it.message != null } }
+    private fun OnlineResourceViewModel.linked(): OnlineResourceState = runBlocking {
+        withTimeout(10_000) { state.first { it.followed && !it.importing } }
     }
 
     @Test
-    fun importAllThenUpdates() {
+    fun linkingFetchesTheSermonsAndFirstChurchIsPrimary() {
         repo()
         val vm = viewModel()
         assertEquals("Riverside Calvary Chapel", vm.state.value.profile?.name)
-        assertFalse(vm.state.value.imported) // "Import all Sermons"
+        assertFalse(vm.state.value.followed)
 
-        vm.import()
-        val first = vm.finish()
-        assertEquals(ImportMessage(R.string.online_import_done, 1 to 1), first.message)
-        assertTrue(first.imported) // now "Import Latest Updates"
-
-        vm.dismissMessage()
-        assertNull(vm.state.value.message)
-        feed.requested.clear()
-        vm.import()
-        assertEquals(ImportMessage(R.string.online_import_nothing_new), vm.finish().message)
-        // Updates only: files from the imported version on, not the older 20260701.json.
-        assertFalse(feed.requested.contains(base + "20260701.json"))
-        assertTrue(feed.requested.contains(base + "20260802.json"))
+        vm.link(makePrimary = false) // the first church linked is primary whatever is asked
+        val linked = vm.linked()
+        assertTrue(linked.primary)
+        assertNull(linked.message) // only a failed connection is reported
+        assertTrue(runBlocking { importer.hasImported("riverside") })
+        assertEquals("20260802", runBlocking { churches.followed() }.single().lastImportedVersion)
     }
 
     @Test
-    fun importFollowsTheChurchAndPrimaryCanMove() {
+    fun linkingAnotherChurchLeavesPrimaryUnlessAsked() {
         repo()
-        runBlocking { churches.recordImport("zion", "20260901") } // followed first, so primary
+        runBlocking { churches.link("zion", makePrimary = true) }
         val vm = viewModel()
-        assertFalse(vm.state.value.followed)
+        assertTrue(runBlocking { withTimeout(10_000) { vm.state.first { it.otherPrimary } } }.otherPrimary)
 
-        vm.import()
-        vm.finish()
-        val followed = runBlocking { withTimeout(10_000) { vm.state.first { it.followed } } }
-        assertFalse(followed.primary)
-        assertEquals("20260802", runBlocking { churches.followed() }.first { it.churchKey == "riverside" }.lastImportedVersion)
+        vm.link(makePrimary = false)
+        assertFalse(vm.linked().primary)
+        assertEquals(listOf("zion"), runBlocking { churches.followed() }.filter { it.isPrimary }.map { it.churchKey })
 
         vm.setPrimary()
         runBlocking { withTimeout(10_000) { vm.state.first { it.primary } } }
@@ -123,22 +114,49 @@ class OnlineResourceViewModelTest {
     }
 
     @Test
-    fun emptyRepoDoesNotFollow() {
-        feed.files[base + "manifest.json"] = """{"latestVersion":"20260802","files":[]}"""
+    fun unlinkKeepsTheSermonsAndHandsPrimaryOn() {
+        repo()
+        runBlocking { churches.link("zion", makePrimary = false) }
         val vm = viewModel()
-        vm.import()
-        assertEquals(ImportMessage(R.string.online_import_nothing_new), vm.finish().message)
-        assertTrue(runBlocking { churches.followed() }.isEmpty())
+        vm.link(makePrimary = true)
+        vm.linked()
+        vm.unlink()
+        runBlocking { withTimeout(10_000) { vm.state.first { !it.followed } } }
+        assertEquals(listOf("zion"), runBlocking { churches.followed() }.map { it.churchKey })
+        assertEquals(listOf("zion"), runBlocking { churches.followed() }.filter { it.isPrimary }.map { it.churchKey })
+        assertTrue(runBlocking { importer.hasImported("riverside") })
+        // Linking again brings it back as a new link.
+        vm.link(makePrimary = false)
+        assertTrue(vm.linked().followed)
     }
 
     @Test
-    fun offlineSaysSoAndKeepsImportAll() {
-        val vm = viewModel()
-        vm.import()
-        val state = vm.finish()
+    fun offlineLinkSaysSoAndStaysLinkedForTheNextTry() {
+        val vm = viewModel() // nothing served
+        vm.link(makePrimary = true)
+        val state = runBlocking { withTimeout(10_000) { vm.state.first { !it.importing && it.message != null } } }
         assertEquals(ImportMessage(R.string.online_import_unreachable), state.message)
-        assertFalse(state.imported)
-        assertTrue(runBlocking { churches.followed() }.isEmpty()) // nothing imported, not followed
+        assertTrue(state.followed)
+        assertFalse(runBlocking { importer.hasImported("riverside") })
+    }
+
+    @Test
+    fun linkedChurchesComeInByThemselvesAndNotMoreThanEverySixHours() = runBlocking {
+        repo()
+        churches.link("riverside", makePrimary = true)
+        feed.files.remove(base + "manifest.json").let { repoManifest ->
+            // Offline first: tries again at the next opportunity.
+            assertTrue(importer.autoImportUpdates(nowMillis = 1_000L))
+            assertEquals(0L, prefs.getLong(ChurchSermonImporter.AUTO_IMPORT_KEY, 0L))
+            feed.files[base + "manifest.json"] = repoManifest!!
+        }
+        assertTrue(importer.autoImportUpdates(nowMillis = 2_000L))
+        assertTrue(importer.hasImported("riverside"))
+
+        feed.requested.clear()
+        assertFalse(importer.autoImportUpdates(nowMillis = 3_000L))
+        assertTrue(feed.requested.isEmpty())
+        assertTrue(importer.autoImportUpdates(nowMillis = 2_000L + 6 * 3_600_000L + 1))
     }
 
     @Test

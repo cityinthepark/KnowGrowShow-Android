@@ -1,5 +1,6 @@
 package com.stoneofhope.stoneofhope.data.notes
 
+import com.stoneofhope.stoneofhope.data.bible.VerseList
 import com.stoneofhope.stoneofhope.data.bible.BibleAnchor
 import com.stoneofhope.stoneofhope.data.bible.BibleAnchorKey
 import com.stoneofhope.stoneofhope.data.bible.BibleFormatter
@@ -35,6 +36,7 @@ val NoteCommentEntity.linkedAnsweredCommentId: String? get() = if (isAnsweredMar
  */
 val NoteEntity.bibleVerseRef: String?
     get() {
+        multiVerseRef?.let { return it }
         refKey?.let { BibleFormatter.display(it, versionAbbr, showVersion = false) }?.takeIf { it.isNotEmpty() }?.let { return it }
         if (noteType != NoteType.BibleVerse) return null
         val book = bookOrd ?: return null
@@ -43,10 +45,18 @@ val NoteEntity.bibleVerseRef: String?
         return BibleFormatter.display(book, chapter, start, verseEnd, versionAbbr, showVersion = false)
     }
 
+/** "Genesis 37:1, 7-8" for a note that covers non-contiguous verses; null for one contiguous passage. */
+val NoteEntity.multiVerseRef: String?
+    get() {
+        if (!VerseList.isMultiRun(verses)) return null
+        return BibleFormatter.display(bookOrd ?: return null, chapterOrd ?: return null, verseStart, verseEnd, versionAbbr, showVersion = false, verses = verses)
+    }
+
 /** iOS `displayAnchoredVerseRefPlain`: verse label of a verse-anchored quick/study note. */
 val NoteEntity.anchoredVerseRef: String?
     get() {
         if (!isVerseAnchoredQuickNote) return null
+        multiVerseRef?.let { return it }
         val ref = refKey?.let { BibleFormatter.display(it, versionAbbr, showVersion = false) }
         if (!ref.isNullOrEmpty() && refKey?.startsWith("CH:") != true) return ref
         return BibleFormatter.display(bookOrd!!, chapterOrd!!, verseStart, verseEnd, versionAbbr, showVersion = false)

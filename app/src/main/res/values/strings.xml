@@ -96,6 +96,7 @@
         <item quantity="other">%1$s %2$d has only %3$d verses.</item>
     </plurals>
     <string name="bible_ref_reversed_range">The verse range ends before it starts.</string>
+    <string name="bible_ref_invalid_verse_list">Use verse numbers of one chapter, like Ps 37:1, 7-8.</string>
     <string name="bible_ref_range_not_allowed">Enter a single verse here.</string>
     <string name="bible_ref_invalid_chapter_list">That isn\'t a valid chapter.</string>
     <string name="bible_ref_needs_chapter">Add a chapter.</string>
@@ -470,8 +471,6 @@
     <plurals name="settings_script_value"><item quantity="one">%d second</item><item quantity="other">%d seconds</item></plurals>
     <string name="settings_script_footer">Video and audio Script buttons capture this many seconds of transcript (1–30).</string>
     <string name="online_resources">Online Resources</string>
-    <string name="online_import_all">Import all Sermons</string>
-    <string name="online_import_updates">Import Latest Updates</string>
     <string name="online_importing">Importing Sermons…</string>
     <string name="online_needs_internet">⚠️ This feature requires internet data to fetch the latest sermons.</string>
     <string name="online_import_done">Import completed: %1$s, %2$s</string>
@@ -480,12 +479,22 @@
     <string name="online_import_nothing_new">No new sermons found.</string>
     <string name="online_import_unreachable">Couldn\'t connect. Check your internet connection and try again.</string>
     <string name="online_import_unavailable">This church\'s sermons can\'t be imported right now.</string>
-    <string name="online_import_incomplete">Some files couldn\'t be downloaded. Tap Import Latest Updates to try again.</string>
-    <string name="online_website">Website</string>
-    <string name="online_youtube">YouTube</string>
+    <string name="online_import_incomplete">Some files couldn\'t be downloaded. They will be tried again the next time you open the app.</string>
+    <string name="online_website">Church Website</string>
+    <string name="online_youtube">YouTube channel</string>
     <string name="online_primary">Primary church</string>
-    <string name="online_followed_elsewhere">You follow this church on another device. Import its sermons to use them here.</string>
     <string name="online_set_primary">Set as primary church</string>
+    <string name="online_link">Link Church</string>
+    <string name="online_linked">Linked</string>
+    <string name="online_unlink">Unlink Church</string>
+    <string name="online_unlink_title">Unlink this church?</string>
+    <string name="online_unlink_message">Its sermons stay on this phone.</string>
+    <string name="online_primary_prompt">Make %1$s your primary church?</string>
+    <string name="online_link_only">Link only</string>
+    <string name="online_auto_note">New sermons are added automatically when the info is updated</string>
+    <string name="online_ask_title">Want your church\'s historical sermons in your app too?</string>
+    <string name="online_ask_body">Ask your church to %1$s. Meanwhile, you can add your own as you go, with an audio or video link.</string>
+    <string name="online_ask_link">get in touch</string>
     <string name="settings_legal">Legal</string>
     <string name="settings_privacy">Privacy Policy</string>
     <string name="settings_terms">Terms of Use</string>
