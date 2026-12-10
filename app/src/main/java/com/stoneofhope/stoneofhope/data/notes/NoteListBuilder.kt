@@ -175,11 +175,20 @@ object NoteListBuilder {
             data.comments.filter { it.createdAt.atZone(zone).toLocalDate() == d }.mapNotNull { it.noteId }.toSet()
         }
         val rules = NoteFilterRules(data)
-        fun typeMatches(n: NoteEntity) = rules.typeMatches(n, filter)
+        // iOS `f8a7636`: on a day, "Starred" is what the Today tile counts: notes starred that day plus notes
+        // with a star comment written that day (a star comment from another day does not count).
+        val starredCommentOnDay = if (filter == NoteFilter.Starred && day != null) {
+            data.comments.filter { it.starLevel > 0 && it.createdAt.atZone(zone).toLocalDate() == day }
+                .mapNotNull { it.noteId }.toSet()
+        } else null
+        fun typeMatches(n: NoteEntity) =
+            if (starredCommentOnDay != null) n.id in starredCommentOnDay || (n.starLevel > 0 && localDay(n) == day)
+            else rules.typeMatches(n, filter)
         fun tagMatches(n: NoteEntity) = rules.tagMatches(n, tagName)
 
         fun dayMatches(n: NoteEntity): Boolean {
-            if (filter == NoteFilter.Pinned || filter == NoteFilter.AnsweredPrayer || day == null) return true
+            // iOS `f8a7636`: Answered follows the day like the other lists (the tile counts by creation day).
+            if (filter == NoteFilter.Pinned || day == null) return true
             if (includesPinnedToday && n.isPinned == true) return true
             return localDay(n) == day || commentedThatDay?.contains(n.id) == true
         }

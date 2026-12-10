@@ -54,11 +54,14 @@ class NoteListBuilderTest {
         assertEquals(listOf(todays.id, oldCommentedToday.id), sections.ids())
     }
 
-    @Test fun pinnedAndAnsweredIgnoreTheDay() {
+    @Test fun pinnedIgnoresTheDayButAnsweredFollowsIt() {
         val pinnedOld = note(NoteType.Note, at(yesterday.minusDays(5), 9)) { copy(isPinned = true) }
         val answeredOld = note(NoteType.Prayer, at(yesterday, 9)) { copy(isAnswered = true) }
+        val answeredToday = note(NoteType.Prayer, at(today, 9)) { copy(isAnswered = true) }
         assertEquals(listOf(pinnedOld.id), build(listOf(pinnedOld, answeredOld), NoteFilter.Pinned).ids())
-        assertEquals(listOf(answeredOld.id), build(listOf(pinnedOld, answeredOld), NoteFilter.AnsweredPrayer).ids())
+        // iOS f8a7636: the tile counts prayers created that day, so the list shows only those.
+        assertEquals(listOf(answeredToday.id), build(listOf(answeredOld, answeredToday), NoteFilter.AnsweredPrayer).ids())
+        assertEquals(setOf(answeredOld.id, answeredToday.id), build(listOf(answeredOld, answeredToday), NoteFilter.AnsweredPrayer, day = null).ids().toSet())
     }
 
     @Test fun allTodayListsPinnedNotesUnderTodayAfterTodaysActivity() {
@@ -145,8 +148,24 @@ class NoteListBuilderTest {
         val starred = note(NoteType.Note, at(today, 9)) { copy(starLevel = 2) }
         val viaComment = note(NoteType.Note, at(today, 10))
         val plain = note(NoteType.Note, at(today, 11))
-        val ids = build(listOf(starred, viaComment, plain), NoteFilter.Starred, comments = listOf(comment(viaComment.id, at(yesterday, 9), star = 1))).ids()
+        val ids = build(listOf(starred, viaComment, plain), NoteFilter.Starred, day = null, comments = listOf(comment(viaComment.id, at(yesterday, 9), star = 1))).ids()
         assertEquals(setOf(starred.id, viaComment.id), ids.toSet())
+    }
+
+    // iOS f8a7636: on a day the list matches the Today tile's count.
+    @Test fun starredOnADayLeavesOutStarCommentsFromOtherDays() {
+        val starredToday = note(NoteType.Note, at(today, 9)) { copy(starLevel = 1) }
+        val starCommentToday = note(NoteType.Note, at(yesterday, 8))
+        val starCommentYesterdayCommentedToday = note(NoteType.Note, at(yesterday, 7))
+        val oldStarredNote = note(NoteType.Note, at(yesterday, 6)) { copy(starLevel = 1) }
+        val comments = listOf(
+            comment(starCommentToday.id, at(today, 7), star = 1),
+            comment(starCommentYesterdayCommentedToday.id, at(yesterday, 9), star = 1),
+            comment(starCommentYesterdayCommentedToday.id, at(today, 6)),
+            comment(oldStarredNote.id, at(today, 5)),
+        )
+        val ids = build(listOf(starredToday, starCommentToday, starCommentYesterdayCommentedToday, oldStarredNote), NoteFilter.Starred, comments = comments).ids()
+        assertEquals(setOf(starredToday.id, starCommentToday.id), ids.toSet())
     }
 
     @Test fun tagFilterMatchesNoteOrCommentTagsByExactName() {
