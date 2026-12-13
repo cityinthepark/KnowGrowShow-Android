@@ -43,8 +43,8 @@ android {
         applicationId = "com.stoneofhope.stoneofhope"
         minSdk = 28
         targetSdk = 36
-        versionCode = 10
-        versionName = "10"
+        versionCode = 11
+        versionName = "11"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
